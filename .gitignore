@@ -1,0 +1,56 @@
+# Default .gitignore — written by the factory at workspace init.
+# 2026-05-12 (v4.1.3). See src/lib/workspace/git-manager.ts.
+
+# Node dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Next.js build outputs
+.next/
+out/
+build/
+dist/
+
+# TypeScript build cache
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma runtime artifacts (SQLite db + journal stay local, regenerated each run)
+prisma/dev.db
+prisma/dev.db-journal
+prisma/*.db
+prisma/*.db-journal
+prisma/migrations/dev/
+.prisma/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Env files — keep .env.example tracked, ignore actual secrets
+.env.local
+.env*.local
+
+# Cache / temp dirs
+.turbo/
+.cache/
+.vercel/
+coverage/
+.swc/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+._*
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Factory-internal scratch
+.factory/dev/
