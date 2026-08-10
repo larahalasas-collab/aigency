@@ -1,0 +1,181 @@
+[
+  {
+    "name": "prisma-setup",
+    "type": "prisma",
+    "tasks": [
+      "Write prisma/schema.prisma: every tenant table carries organizationId",
+      "String fields for roles/statuses (SQLite has no enums); indexes on orgId",
+      "Create src/lib/db.ts Prisma client singleton",
+      "Seed: demo org + one user per role (owner/manager/content/sales/client)"
+    ],
+    "priority": 1,
+    "dependsOn": [],
+    "directory": "prisma",
+    "description": "Full org-scoped schema (12 entities + Session + LoginAttempt), db client, seed",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "i18n-lib",
+    "type": "lib",
+    "tasks": [
+      "Dictionaries src/lib/i18n/{en,ar,zh}.json; zh falls back to en per key",
+      "getDictionary + useTranslation hook; locale config with en-US default",
+      "[locale] route segment helpers + localePath util; validate locale param",
+      "dir helper: ar=rtl else ltr; active lang from user profile then cookie"
+    ],
+    "priority": 1,
+    "dependsOn": [],
+    "directory": "src/lib/i18n",
+    "description": "Tri-lingual i18n core: en default, ar RTL, zh keys falling back to en",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "auth-lib",
+    "type": "auth",
+    "tasks": [
+      "session.ts: HTTP-only cookie sessions, createSession/getSession/destroy",
+      "requireAuth + requireRole; isActive=false rejects session server-side",
+      "bcryptjs hashing; login throttling via LoginAttempt window checks",
+      "src/middleware.ts: locale-aware guards; client role locked to portal only"
+    ],
+    "priority": 1,
+    "dependsOn": [
+      "prisma-setup"
+    ],
+    "directory": "src/lib/auth",
+    "description": "Cookie sessions, bcryptjs, guards, throttling, middleware route protection",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "tenancy-lib",
+    "type": "lib",
+    "tasks": [
+      "orgScope helpers: every query filtered by session organizationId",
+      "authorize(session, orgId, role) gate required on every mutating route",
+      "Never trust client-supplied orgId; scope always from session",
+      "checkPlanLimit(org, action) stub (always allow, Stripe-ready shape)",
+      "logEvent() audit helper writing org-scoped Event rows"
+    ],
+    "priority": 2,
+    "dependsOn": [
+      "prisma-setup",
+      "auth-lib"
+    ],
+    "directory": "src/lib/tenancy",
+    "description": "Org-scoping enforcement, authorize gate, plan-limit stub, audit logger",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "api-auth",
+    "type": "auth",
+    "tasks": [
+      "POST /api/auth/register: create org + owner user + session + audit event",
+      "POST /api/auth/login (throttled) + /logout; audit login/logout events",
+      "POST /api/auth/change-password; clears mustChangePassword flag",
+      "Google OAuth routes (optional sign-in), link account by email",
+      "PATCH /api/me/language: persist per-user lang (en/ar/zh)",
+      "zod schemas in sibling schema.ts (route.ts exports handlers only)"
+    ],
+    "priority": 2,
+    "dependsOn": [
+      "auth-lib",
+      "tenancy-lib",
+      "prisma-setup"
+    ],
+    "directory": "src/app/api/auth",
+    "description": "Auth API: register org+owner, login/logout, change-password, Google OAuth",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "storage-lib",
+    "type": "lib",
+    "tasks": [
+      "Path convention media/<orgId>/... + helper that builds org-safe paths",
+      "GET/POST /api/media routes: session org must match path org prefix",
+      "Reject traversal or any path outside session org prefix"
+    ],
+    "priority": 2,
+    "dependsOn": [
+      "auth-lib",
+      "tenancy-lib"
+    ],
+    "directory": "src/lib/storage",
+    "description": "Per-org media directories with server-side access checks on every file op",
+    "estimatedSize": "SMALL"
+  },
+  {
+    "name": "app-shell",
+    "type": "component",
+    "tasks": [
+      "Static root layout; [locale] layout sets lang+dir on content container",
+      "next/font: Inter + IBM Plex Sans Arabic + Noto Sans SC, wired to Tailwind",
+      "Tokens: light theme, violet #8b5cf6/#a78bfa accents, rounded cards",
+      "Responsive nav: sidebar (desktop) + bottom bar (mobile), translated labels",
+      "Header: org name, language switcher (persists via /api/me/language), logout",
+      "Logical properties only (ms/me/ps/pe) so layout flips correctly in RTL"
+    ],
+    "priority": 2,
+    "dependsOn": [
+      "i18n-lib",
+      "auth-lib"
+    ],
+    "directory": "src/app",
+    "description": "Root + [locale] layouts, tokens, fonts, mobile-first nav with 11 module links",
+    "estimatedSize": "LARGE"
+  },
+  {
+    "name": "auth-pages",
+    "type": "page",
+    "tasks": [
+      "/[locale]/login: email+password form + optional Google button",
+      "/[locale]/signup: create organization + owner account form",
+      "/[locale]/change-password: forced-change page, blocks app until done",
+      "Redirects: mustChangePassword -> change page; client role -> portal"
+    ],
+    "priority": 3,
+    "dependsOn": [
+      "api-auth",
+      "i18n-lib"
+    ],
+    "directory": "src/app/[locale]/(auth)",
+    "description": "Login, signup/create-organization, and forced password change pages",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "module-pages",
+    "type": "page",
+    "tasks": [
+      "Dashboard, Content, Campaigns, Leads, Attribution, Sales Portal pages",
+      "Metrics, Analytics, Playbook, Notifications, Team & Settings pages",
+      "Each: translated title + 'coming soon' empty state, zero fabricated data",
+      "All pages auth-guarded and rendered inside the app-shell chrome"
+    ],
+    "priority": 3,
+    "dependsOn": [
+      "app-shell",
+      "i18n-lib",
+      "auth-lib"
+    ],
+    "directory": "src/app/[locale]/(app)",
+    "description": "11 empty placeholder module pages with honest translated empty states",
+    "estimatedSize": "MEDIUM"
+  },
+  {
+    "name": "client-portal",
+    "type": "page",
+    "tasks": [
+      "/[locale]/portal: approvals placeholder, requireRole('client')",
+      "Minimal client layout: no internal nav, just brand + lang + logout",
+      "Empty approvals state; staff roles redirected away by middleware"
+    ],
+    "priority": 3,
+    "dependsOn": [
+      "auth-lib",
+      "i18n-lib",
+      "app-shell"
+    ],
+    "directory": "src/app/[locale]/(client)",
+    "description": "Client-role-only approval portal placeholder with minimal layout",
+    "estimatedSize": "SMALL"
+  }
+]

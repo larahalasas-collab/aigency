@@ -1,0 +1,44 @@
+{
+  "apiRoutes": [
+    {
+      "path": "/api/auth/register",
+      "method": "POST",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/auth/login",
+      "method": "POST",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/auth/change-password",
+      "method": "POST",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/auth/google/callback",
+      "method": "GET",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/me/language",
+      "method": "PATCH",
+      "ownerModule": "api-auth"
+    },
+    {
+      "path": "/api/media/[...path]",
+      "method": "GET",
+      "ownerModule": "storage-lib"
+    },
+    {
+      "path": "/api/media/upload",
+      "method": "POST",
+      "ownerModule": "storage-lib"
+    }
+  ]
+}
