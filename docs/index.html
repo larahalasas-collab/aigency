@@ -30,7 +30,7 @@
 <body>
 <h1>AI Gency</h1>
 <p>Preview URL: <a href="https://ai-gency.halasai.com" target="_blank">https://ai-gency.halasai.com</a></p>
-<p><em>Generated: 8/11/2026, 5:30:47 AM</em></p>
+<p><em>Generated: 8/11/2026, 1:28:42 PM</em></p>
 
 <h2>🔑 Login Credentials</h2>
 
@@ -41,78 +41,119 @@
   Role: <span class="badge">admin</span>
 </div>
 
-<p>Login: <code>/[locale]/login</code> · Register: <code>null</code></p>
+<h3>Test Users</h3>
+<table><tr><th>Email</th><th>Password</th><th>Role</th><th>Description</th></tr>
+<tr><td>owner@aigency.com</td><td><code>Demo@12345</code></td><td>owner</td><td>Organization owner, full staff workspace access</td></tr>
+<tr><td>manager@aigency.com</td><td><code>Demo@12345</code></td><td>manager</td><td>Manages leads, campaigns, content approvals, and spend</td></tr>
+<tr><td>sales@aigency.com</td><td><code>Demo@12345</code></td><td>sales</td><td>Sales rep with assigned leads and touches</td></tr>
+<tr><td>sales2@aigency.com</td><td><code>Demo@12345</code></td><td>sales</td><td>Second sales rep for lead assignment/reassignment demos</td></tr>
+<tr><td>content@aigency.com</td><td><code>Demo@12345</code></td><td>content</td><td>Content creator managing the content kanban pipeline</td></tr>
+<tr><td>client@aigency.com</td><td><code>Demo@12345</code></td><td>client</td><td>External client restricted to the /portal content-approval view</td></tr>
+</table>
+<p>Login: <code>/en/login</code> · Register: <code>null</code></p>
 
 <h2>🚀 Quick Start</h2>
-<ol><li>Log in at /en/login with the seeded admin account (admin@aigency.com)</li>
+<ol><li>Navigate to /en/login (or /ar/login, /zh/login)</li>
+<li>Log in with the seeded admin account: admin@aigency.com / Admin@12345</li>
 <li>You'll be routed to /en/admin, which redirects to /en/dashboard</li>
-<li>Explore the workspace modules: Dashboard, Leads, Campaigns, Content, Sales, Analytics, Attribution, Metrics, Playbook, Notifications, Settings</li>
-<li>Log out via the logout action to clear the session cookie</li></ol>
+<li>Explore the CRM (leads), Content kanban, Campaigns, Analytics, and Settings modules from the app shell</li>
+<li>Log in as client@aigency.com / Demo@12345 to see the client-only /en/portal approval view</li></ol>
 
 <h2>🧪 Test Guide</h2>
-<div class="feature"><h3>Admin Login</h3><ol><li>Navigate to /en/login</li><li>Enter admin@aigency.com / Admin@12345</li><li>Submit the form</li><li>Verify redirect to /en/admin then /en/dashboard</li></ol></div>
-<div class="feature"><h3>Session Logout</h3><ol><li>While logged in, trigger the logout action</li><li>Confirm POST /api/auth/logout returns { ok: true }</li><li>Verify subsequent requests to protected pages redirect to /en/login</li></ol></div>
-<div class="feature"><h3>Contact Form Submission</h3><ol><li>POST to /api/contact with name, email, and message fields</li><li>Verify a 201 response with { ok: true }</li><li>Confirm a new ContactMessage row is created</li></ol></div>
-<div class="feature"><h3>Media Upload</h3><ol><li>Log in as a user with an upload-eligible role (owner/admin/manager/content/sales)</li><li>POST multipart/form-data with a file field to /api/media/upload</li><li>Verify a 201 response with the saved media metadata</li><li>Fetch the file back via GET /api/media/[orgId]/[key]</li></ol></div>
-<div class="feature"><h3>Role-Gated Admin Area</h3><ol><li>Log in as a non-admin user</li><li>Attempt to visit /en/admin or /en/dashboard-adjacent admin routes</li><li>Verify the middleware redirects away since role-gates.ts restricts 'admin' prefix to the admin role</li></ol></div>
+<div class="feature"><h3>Admin Login</h3><ol><li>Navigate to /en/login</li><li>Enter admin@aigency.com / Admin@12345</li><li>Submit</li><li>Verify redirect to /en/admin then /en/dashboard</li></ol></div>
+<div class="feature"><h3>Role-based Access Control</h3><ol><li>Log in as client@aigency.com / Demo@12345</li><li>Attempt to visit /en/dashboard directly</li><li>Verify middleware redirects away since client role is not in STAFF_ROLES</li><li>Visit /en/portal and confirm access is allowed</li></ol></div>
+<div class="feature"><h3>Lead Management</h3><ol><li>Log in as sales@aigency.com / Demo@12345</li><li>Navigate to /en/leads</li><li>Open a lead detail page</li><li>Log a touch with a next action date and note</li><li>Verify the lead's lastTouchAt/nextActionAt update</li></ol></div>
+<div class="feature"><h3>Content Approval Workflow</h3><ol><li>Log in as content@aigency.com / Demo@12345</li><li>Navigate to /en/content</li><li>Move a content item to the 'review' stage</li><li>Log in as client@aigency.com and visit /en/portal</li><li>Approve or request changes via POST /api/portal/approvals</li></ol></div>
+<div class="feature"><h3>Campaign Spend Cap Enforcement</h3><ol><li>Log in as manager@aigency.com / Demo@12345</li><li>Navigate to /en/campaigns</li><li>Open the seeded 'AI tools awareness boost' campaign</li><li>Attempt to log a spend entry exceeding the remaining budget or org monthly cap</li><li>Verify the API rejects the over-cap spend</li></ol></div>
 
-<h2>📄 Pages (15)</h2>
+<h2>📄 Pages (17)</h2>
 <table><tr><th>Path</th><th>Name</th><th>Description</th><th>Auth</th></tr>
-<tr><td><code>/[locale]</code></td><td>Workspace Root</td><td>Redirects authenticated users to /[locale]/dashboard; the (app) layout requires auth first</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/login</code></td><td>Login</td><td>Shared email+password login for every role; POSTs to /api/auth/login and routes by returned role</td><td>No</td></tr>
+<tr><td><code>/[locale]</code></td><td>Workspace Root</td><td>Redirects authenticated users to /[locale]/dashboard</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/login</code></td><td>Login</td><td>Canonical email/password login shared by every role; routes by role after auth</td><td>No</td></tr>
 <tr><td><code>/[locale]/admin</code></td><td>Admin Landing</td><td>Post-login landing for the admin role; redirects to /[locale]/dashboard</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/dashboard</code></td><td>Dashboard</td><td>Main workspace module page (dashboard moduleKey)</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/leads</code></td><td>Leads</td><td>Leads module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/campaigns</code></td><td>Campaigns</td><td>Campaigns module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/content</code></td><td>Content</td><td>Content module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/sales</code></td><td>Sales</td><td>Sales module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/analytics</code></td><td>Analytics</td><td>Analytics module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/attribution</code></td><td>Attribution</td><td>Attribution module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/metrics</code></td><td>Metrics</td><td>Metrics module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/playbook</code></td><td>Playbook</td><td>Playbook module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/notifications</code></td><td>Notifications</td><td>Notifications module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/settings</code></td><td>Settings</td><td>Settings module page</td><td>🔒 Yes</td></tr>
-<tr><td><code>/[locale]/portal</code></td><td>Client Portal</td><td>Client-role approval portal (placeholder); gated to client and admin roles</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/dashboard</code></td><td>Dashboard</td><td>Main staff workspace overview</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/leads</code></td><td>Leads</td><td>CRM leads list (list/kanban) with filtering, level, and status</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/leads/[id]</code></td><td>Lead Detail</td><td>Single lead detail with touches, assignment, and status</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/sales</code></td><td>Sales</td><td>Sales pipeline and rep performance view</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/content</code></td><td>Content</td><td>Content kanban pipeline (idea → draft → producing → review → ready → scheduled → published)</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/content/[id]</code></td><td>Content Detail</td><td>Single content item detail with approvals, hashtags, and media</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/campaigns</code></td><td>Campaigns</td><td>Paid campaign management with budgets, spend entries, and approval gates</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/attribution</code></td><td>Attribution</td><td>Attribution view linking publications and campaigns to leads</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/metrics</code></td><td>Metrics</td><td>Weekly performance metrics logging per publication</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/analytics</code></td><td>Analytics</td><td>Aggregate analytics dashboard across content, campaigns, and leads</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/notifications</code></td><td>Notifications</td><td>In-app notification bell/list (overdue digests, escalations, approval requests)</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/playbook</code></td><td>Playbook</td><td>Sales/content playbook reference material</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/settings</code></td><td>Settings</td><td>Org settings: timezone, monthly spend cap, approval thresholds, per-platform hashtag max</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/portal</code></td><td>Client Portal</td><td>Client-role approval portal listing content items shared with the client for approve/request-changes</td><td>🔒 Yes</td></tr>
 </table>
 
-<h2>🔌 API Routes (6)</h2>
+<h2>🔌 API Routes (22)</h2>
 <table><tr><th>Method</th><th>Path</th><th>Description</th><th>Auth</th></tr>
-<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/login</code></td><td>Verifies email+password against the seeded User table and issues a signed session cookie, returning the user's role</td><td></td></tr>
-<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/logout</code></td><td>Clears the session cookie</td><td>🔒</td></tr>
-<tr><td><span class="method method-post">POST</span></td><td><code>/api/contact</code></td><td>Persists a contact message (name/email/message); always returns 200 even if persistence fails</td><td></td></tr>
-<tr><td><span class="method method-get">GET</span></td><td><code>/api/health</code></td><td>Health probe; returns status ok and timestamp, no auth or DB access</td><td></td></tr>
-<tr><td><span class="method method-post">POST</span></td><td><code>/api/media/upload</code></td><td>Uploads a file (multipart/form-data) into the caller's organization; requires an upload-eligible role (owner/admin/manager/content/sales)</td><td>🔒</td></tr>
-<tr><td><span class="method method-get">GET</span></td><td><code>/api/media/[...path]</code></td><td>Streams a stored media file for an organization; caller must be an authenticated member of that org</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/login</code></td><td>Verify email+password against the User table and issue a signed session cookie</td><td></td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/logout</code></td><td>Clear the session cookie</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/campaigns</code></td><td>Create a new campaign (owner/admin/manager)</td><td>🔒</td></tr>
+<tr><td><span class="method method-patch">PATCH</span></td><td><code>/api/campaigns/[id]</code></td><td>Update a campaign (owner/admin/manager)</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/campaigns/[id]/spend</code></td><td>Log a spend entry against a campaign, enforcing budget/monthly cap</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/contact</code></td><td>Public contact form submission, creates a ContactMessage</td><td></td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/content/[id]/approve</code></td><td>Record an internal or client approval decision on a content item</td><td>🔒</td></tr>
+<tr><td><span class="method method-patch">PATCH</span></td><td><code>/api/content/[id]</code></td><td>Update a content item (stage, hashtags, media, etc.)</td><td>🔒</td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/health</code></td><td>Health check endpoint</td><td></td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/leads/check-duplicate</code></td><td>Check for a possible duplicate lead by platform+handle (soft dedup warning)</td><td>🔒</td></tr>
+<tr><td><span class="method method-patch">PATCH</span></td><td><code>/api/leads/[id]</code></td><td>Update a lead (status, assignment, level, deal fields)</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/leads/[id]/touches/route</code></td><td>Log a touch (interaction) on a lead, requiring nextActionAt+note unless client/lost</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/leads</code></td><td>Create a new lead</td><td>🔒</td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/media/list</code></td><td>List uploaded media files for the org</td><td>🔒</td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/media/[...path]</code></td><td>Serve an org-isolated stored media file</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/media/upload</code></td><td>Upload a media file (org-scoped storage)</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/metrics</code></td><td>Log a weekly performance metric snapshot for a publication</td><td>🔒</td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/notifications</code></td><td>List notifications for the current user/org</td><td>🔒</td></tr>
+<tr><td><span class="method method-patch">PATCH</span></td><td><code>/api/notifications</code></td><td>Mark notification(s) as read</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/portal/approvals</code></td><td>Client (or admin) approves or requests changes on a content item via the portal</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/publications/[id]/publish</code></td><td>Mark a publication as published</td><td>🔒</td></tr>
+<tr><td><span class="method method-patch">PATCH</span></td><td><code>/api/settings</code></td><td>Update org settings (timezone, spend caps, hashtag max, etc.)</td><td>🔒</td></tr>
 </table>
 
-<h2>🗄️ Database (2 models)</h2>
-<p>SQLite via Prisma · Admin user (admin@aigency.com) upserted via prisma/seed-admin.ts, called from prisma/seed.ts</p>
+<h2>🗄️ Database (15 models)</h2>
+<p>SQLite via Prisma · Admin user (admin@aigency.com) + 6 demo role users (owner/manager/2 sales/content/client) all linked to one 'AI Gency' organization, plus 8 sample content items with publications and metrics, 12 sample leads with touches, 1 sample campaign with a spend entry, and 2 sample notifications.</p>
 <table><tr><th>Model</th><th>Fields</th><th>Description</th></tr>
-<tr><td><strong>User</strong></td><td>id: String @id @default(cuid()), email: String @unique, passwordHash: String, name: String?, role: String @default("admin"), createdAt: DateTime @default(now()), updatedAt: DateTime @updatedAt</td><td>Application user with bcrypt-hashed password and a role string (e.g. admin, client) used for route gating</td></tr>
-<tr><td><strong>ContactMessage</strong></td><td>id: String @id @default(cuid()), name: String, email: String, message: String, createdAt: DateTime @default(now())</td><td>Message submitted via the /api/contact form</td></tr>
+<tr><td><strong>ContactMessage</strong></td><td>id: String @id, name: String, email: String, message: String, createdAt: DateTime</td><td>Public contact form submission.</td></tr>
+<tr><td><strong>Organization</strong></td><td>id: String @id, name: String, slug: String @unique, plan: String, timezone: String, logoUrl: String?, monthlyCap: Float?, monthlyCapCurrency: String, spendApprovalThreshold: Float?, hashtagMaxJson: String?, settingsJson: String?, createdAt: DateTime, updatedAt: DateTime</td><td>A tenant. All data access is scoped to one Organization.</td></tr>
+<tr><td><strong>User</strong></td><td>id: String @id, email: String @unique, passwordHash: String, name: String?, role: String, organizationId: String?, isActive: Boolean, createdAt: DateTime, updatedAt: DateTime</td><td>Application user with org membership; role is owner|admin|manager|sales|content|client.</td></tr>
+<tr><td><strong>Lead</strong></td><td>id: String @id, organizationId: String, platform: String, handle: String, name: String?, contactJson: String?, summary: String?, level: String, status: String, lostReason: String?, assignedRepId: String?, source: String, sourcePublicationId: String?, expectedValue: Float?, currency: String?, nextActionAt: DateTime?, lastTouchAt: DateTime?, createdAt: DateTime, updatedAt: DateTime</td><td>A CRM lead tracked through the sales pipeline.</td></tr>
+<tr><td><strong>Touch</strong></td><td>id: String @id, organizationId: String, leadId: String, userId: String?, channel: String, direction: String, message: String?, note: String?, nextActionAt: DateTime?, createdAt: DateTime</td><td>One interaction/follow-up logged on a lead.</td></tr>
+<tr><td><strong>Content</strong></td><td>id: String @id, organizationId: String, title: String, body: String?, stage: String, hashtagsJson: String?, mediaJson: String?, clientVisible: Boolean, authorId: String?, createdAt: DateTime, updatedAt: DateTime</td><td>A content item moving through the kanban pipeline.</td></tr>
+<tr><td><strong>Publication</strong></td><td>id: String @id, organizationId: String, contentId: String, platform: String, status: String, scheduledAt: DateTime?, audienceTimezone: String?, publishedAt: DateTime?, trackingSlug: String @unique, metricsLoggedAt: DateTime?, createdAt: DateTime, updatedAt: DateTime</td><td>One publication row per target platform with a unique tracking slug for attribution.</td></tr>
+<tr><td><strong>ContentApproval</strong></td><td>id: String @id, organizationId: String, contentId: String, type: String, status: String, reviewerId: String?, comment: String?, createdAt: DateTime, updatedAt: DateTime</td><td>Internal (manager/admin) or external (client) approval on a content item.</td></tr>
+<tr><td><strong>Campaign</strong></td><td>id: String @id, organizationId: String, publicationId: String?, name: String, budget: Float, currency: String, status: String, spentAmount: Float, approvedById: String?, createdAt: DateTime, updatedAt: DateTime</td><td>A paid campaign promoting a published publication, with budget/cap enforcement.</td></tr>
+<tr><td><strong>SpendEntry</strong></td><td>id: String @id, organizationId: String, campaignId: String, amount: Float, currency: String, note: String?, createdAt: DateTime</td><td>A single spend line on a campaign.</td></tr>
+<tr><td><strong>Metric</strong></td><td>id: String @id, organizationId: String, publicationId: String, views: Int, likes: Int, comments: Int, saves: Int, followersGained: Int, cost: Float, loggedAt: DateTime</td><td>A weekly performance snapshot for a publication.</td></tr>
+<tr><td><strong>Notification</strong></td><td>id: String @id, organizationId: String, userId: String?, type: String, channel: String, title: String, body: String?, entityType: String?, entityId: String?, readAt: DateTime?, sentAt: DateTime?, createdAt: DateTime</td><td>Channel-agnostic notification; userId null = broadcast to the whole team.</td></tr>
+<tr><td><strong>Event</strong></td><td>id: String @id, organizationId: String, userId: String?, type: String, metadata: String?, createdAt: DateTime</td><td>Org-scoped audit log entry.</td></tr>
+<tr><td><strong>Session</strong></td><td>id: String @id, userId: String, token: String @unique, expiresAt: DateTime, createdAt: DateTime</td><td>Optional persisted session (auth also supports a stateless signed cookie).</td></tr>
+<tr><td><strong>LoginAttempt</strong></td><td>id: String @id, email: String, ip: String?, success: Boolean, createdAt: DateTime</td><td>Login attempt log used for rate-limiting/lockout/audit.</td></tr>
 </table>
 
 
 <h2>🛡️ Admin Panel</h2>
-<p>URL: <code>/[locale]/admin</code></p>
-<p>Post-login landing for the admin role; redirects into the shared (app) workspace shell rooted at /[locale]/dashboard</p>
-<ul><li>Access all workspace modules (Dashboard, Leads, Campaigns, Content, Sales, Analytics, Attribution, Metrics, Playbook, Notifications, Settings)</li>
-<li>Access the client portal in addition to client-role users</li></ul>
+<p>URL: <code>/en/admin</code></p>
+<p>Admin-role landing page that redirects into the shared staff workspace at /en/dashboard; the admin role also has access to every staff module plus the client /portal.</p>
+<ul><li>Access all staff workspace modules (leads, sales, content, campaigns, attribution, metrics, analytics, notifications, playbook, settings)</li>
+<li>Access the client portal view</li>
+<li>Manage org settings including spend caps and hashtag limits</li></ul>
 
 <h2>⚙️ Tech Stack</h2>
 <table>
-<tr><td>Framework</td><td>Next.js 15.1.6 App Router</td></tr>
-<tr><td>Database</td><td>SQLite with Prisma ORM 6.0</td></tr>
-<tr><td>Auth</td><td>Custom signed session cookie (bcryptjs-hashed passwords)</td></tr>
-<tr><td>Styling</td><td>Tailwind CSS 3.4</td></tr>
-<tr><td>Other</td><td>next-intl, clsx, tailwind-merge, class-variance-authority, tsx</td></tr>
+<tr><td>Framework</td><td>Next.js 15 App Router (React 19)</td></tr>
+<tr><td>Database</td><td>SQLite with Prisma ORM v6</td></tr>
+<tr><td>Auth</td><td>Custom signed session cookie (bcryptjs password hashing), role-based route gates enforced in middleware</td></tr>
+<tr><td>Styling</td><td>Tailwind CSS v3 with class-variance-authority and tailwind-merge</td></tr>
+<tr><td>Other</td><td>next-intl, clsx, bcryptjs, tsx</td></tr>
 </table>
 
 <h2>🔧 Environment Variables</h2>
 <table><tr><th>Variable</th><th>Value</th><th>Description</th></tr>
 <tr><td><code>DATABASE_URL</code></td><td><code>file:./dev.db</code></td><td>Prisma SQLite connection string</td></tr>
-<tr><td><code>SESSION_SECRET</code></td><td><code>k9Wq3xR7pL2mN6vT8bZ1cY5hJ0dF4sA2gU7eK3nQ9wX6rM8tB1yC5oP0iV4zL2j</code></td><td>HMAC signing key for session cookies</td></tr>
-<tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td>Node environment mode</td></tr>
+<tr><td><code>SESSION_SECRET</code></td><td><code>change-me-to-a-long-random-string</code></td><td>HMAC signing key for session cookies</td></tr>
 </table>
 
 </body>
