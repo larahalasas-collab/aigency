@@ -1,0 +1,34 @@
+{
+  "publicRoutes": ["/", "/en/login", "/ar/login", "/zh/login"],
+  "authedRoutes": [
+    "/en",
+    "/en/content",
+    "/en/campaigns",
+    "/en/leads",
+    "/en/attribution",
+    "/en/sales",
+    "/en/metrics",
+    "/en/analytics",
+    "/en/playbook",
+    "/en/notifications",
+    "/en/settings"
+  ],
+  "seedUsers": [
+    {
+      "label": "Admin",
+      "email": "admin@aigency.com",
+      "password": "Admin@12345",
+      "role": "admin",
+      "loginPath": "/en/login",
+      "note": "Workspace owner — full access to every module page"
+    }
+  ],
+  "entryPaths": [
+    { "label": "Sign in", "path": "/en/login", "audience": "anonymous" },
+    { "label": "Dashboard", "path": "/en/dashboard", "audience": "admin" },
+    { "label": "Campaigns", "path": "/en/campaigns", "audience": "admin" },
+    { "label": "Leads", "path": "/en/leads", "audience": "admin" },
+    { "label": "Team & Settings", "path": "/en/settings", "audience": "admin" }
+  ],
+  "notes": "AI Gency is an authenticated workspace. Every module page is a placeholder with an honest 'coming soon' empty state (no fabricated data yet). Sign in with the seeded admin, then use the left sidebar to browse the 11 modules. UI is tri-lingual (English / العربية / 中文) via the header language switcher; Arabic renders right-to-left."
+}

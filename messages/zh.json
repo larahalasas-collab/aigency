@@ -1,0 +1,101 @@
+{
+  "nav": {
+    "home": "首页",
+    "about": "关于",
+    "services": "服务",
+    "menu": "菜单",
+    "gallery": "图库",
+    "contact": "联系我们",
+    "reservations": "预订",
+    "login": "登录"
+  },
+  "common": {
+    "loading": "加载中…",
+    "save": "保存",
+    "cancel": "取消",
+    "submit": "提交",
+    "search": "搜索",
+    "readMore": "了解更多",
+    "back": "返回"
+  },
+  "auth": {
+    "signIn": "管理员登录",
+    "email": "邮箱",
+    "password": "密码",
+    "signOut": "退出登录",
+    "incorrect": "邮箱或密码不正确。"
+  },
+  "app": {
+    "emptyBadge": "即将推出",
+    "nav": {
+      "dashboard": "仪表板",
+      "content": "内容",
+      "campaigns": "营销活动",
+      "leads": "潜在客户",
+      "attribution": "归因分析",
+      "sales": "销售门户",
+      "metrics": "指标",
+      "analytics": "数据分析",
+      "playbook": "运营手册",
+      "notifications": "通知",
+      "settings": "团队与设置"
+    },
+    "pages": {
+      "dashboard": {
+        "title": "仪表板",
+        "subtitle": "一览你的工作空间——销售管道、营销活动和团队动态。",
+        "empty": "仪表板正在准备中。当团队添加营销活动和潜在客户后，实时指标将显示在此处。"
+      },
+      "content": {
+        "title": "内容",
+        "subtitle": "跨渠道规划、撰写和排期营销内容。",
+        "empty": "暂无内容。你的帖子、素材和内容日历将显示在此处。"
+      },
+      "campaigns": {
+        "title": "营销活动",
+        "subtitle": "发起并跟踪多渠道营销活动。",
+        "empty": "暂无营销活动。创建你的第一个活动即可在此跟踪效果。"
+      },
+      "leads": {
+        "title": "潜在客户",
+        "subtitle": "在漏斗各阶段捕获并筛选潜在客户。",
+        "empty": "暂无潜在客户。新的潜在客户到达后将在此列出。"
+      },
+      "attribution": {
+        "title": "归因分析",
+        "subtitle": "了解哪些渠道和触点真正带来了收入。",
+        "empty": "暂无归因数据。营销活动运行后，各渠道的贡献将显示在此处。"
+      },
+      "sales": {
+        "title": "销售门户",
+        "subtitle": "在一处管理交易、报价和销售管道。",
+        "empty": "暂无交易。添加商机后，你的销售管道将显示在此处。"
+      },
+      "metrics": {
+        "title": "指标",
+        "subtitle": "跟踪对你的机构最重要的关键指标。",
+        "empty": "暂无指标。连接你的数据即可在此监控关键数字。"
+      },
+      "analytics": {
+        "title": "数据分析",
+        "subtitle": "探索内容、活动和收入的趋势。",
+        "empty": "暂无分析。有数据可分析后，报表和图表将显示在此处。"
+      },
+      "playbook": {
+        "title": "运营手册",
+        "subtitle": "记录可复用的流程和成功策略。",
+        "empty": "手册为空。添加团队可复用的流程和模板。"
+      },
+      "notifications": {
+        "title": "通知",
+        "subtitle": "及时掌握提及、审批和更新。",
+        "empty": "暂无新消息。新的通知将显示在此处。"
+      },
+      "settings": {
+        "title": "团队与设置",
+        "subtitle": "管理成员、角色和工作空间偏好。",
+        "empty": "团队管理和工作空间设置即将在此提供。"
+      }
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "services": "Services",
+    "menu": "Menu",
+    "gallery": "Gallery",
+    "contact": "Contact",
+    "reservations": "Reservations",
+    "login": "Sign in"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "submit": "Submit",
+    "search": "Search",
+    "readMore": "Read more",
+    "back": "Back"
+  },
+  "auth": {
+    "signIn": "Admin sign in",
+    "email": "Email",
+    "password": "Password",
+    "signOut": "Sign out",
+    "incorrect": "Incorrect email or password."
+  },
+  "app": {
+    "emptyBadge": "Coming soon",
+    "nav": {
+      "dashboard": "Dashboard",
+      "content": "Content",
+      "campaigns": "Campaigns",
+      "leads": "Leads",
+      "attribution": "Attribution",
+      "sales": "Sales Portal",
+      "metrics": "Metrics",
+      "analytics": "Analytics",
+      "playbook": "Playbook",
+      "notifications": "Notifications",
+      "settings": "Team & Settings"
+    },
+    "pages": {
+      "dashboard": {
+        "title": "Dashboard",
+        "subtitle": "Your workspace at a glance: pipeline, campaigns, and team activity.",
+        "empty": "Your dashboard is being set up. Once your team adds campaigns and leads, live metrics will appear here."
+      },
+      "content": {
+        "title": "Content",
+        "subtitle": "Plan, draft, and schedule marketing content across channels.",
+        "empty": "No content yet. This is where your posts, assets, and content calendar will live."
+      },
+      "campaigns": {
+        "title": "Campaigns",
+        "subtitle": "Launch and track multi-channel marketing campaigns.",
+        "empty": "No campaigns yet. Create your first campaign to start tracking performance here."
+      },
+      "leads": {
+        "title": "Leads",
+        "subtitle": "Capture and qualify prospects as they move through the funnel.",
+        "empty": "No leads yet. Incoming prospects will be listed here as they arrive."
+      },
+      "attribution": {
+        "title": "Attribution",
+        "subtitle": "See which channels and touchpoints actually drive revenue.",
+        "empty": "No attribution data yet. Once campaigns run, each channel's contribution will show here."
+      },
+      "sales": {
+        "title": "Sales Portal",
+        "subtitle": "Deals, quotes, and the sales pipeline in one place.",
+        "empty": "No deals yet. Your sales pipeline will appear here as opportunities are added."
+      },
+      "metrics": {
+        "title": "Metrics",
+        "subtitle": "Track the KPIs that matter to your agency.",
+        "empty": "No metrics yet. Connect your data to start monitoring key numbers here."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "subtitle": "Explore trends across content, campaigns, and revenue.",
+        "empty": "No analytics yet. Reports and charts will appear once there's data to analyze."
+      },
+      "playbook": {
+        "title": "Playbook",
+        "subtitle": "Document repeatable processes and winning strategies.",
+        "empty": "Your playbook is empty. Add processes and templates your team can reuse."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "subtitle": "Stay on top of mentions, approvals, and updates.",
+        "empty": "You're all caught up. New notifications will appear here."
+      },
+      "settings": {
+        "title": "Team & Settings",
+        "subtitle": "Manage members, roles, and workspace preferences.",
+        "empty": "Team management and workspace settings will be available here soon."
+      }
+    }
+  }
+}

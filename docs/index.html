@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Gency — Documentation</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:900px;margin:0 auto;padding:2rem;background:#09090b;color:#e4e4e7}
+  h1{color:#818cf8;border-bottom:2px solid #27272a;padding-bottom:.5rem}
+  h2{color:#a5b4fc;margin-top:2rem;border-bottom:1px solid #27272a;padding-bottom:.3rem}
+  h3{color:#c4b5fd}
+  table{width:100%;border-collapse:collapse;margin:1rem 0}
+  th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #27272a;font-size:14px}
+  th{color:#71717a;font-size:12px;text-transform:uppercase}
+  code{background:#1e1e22;padding:2px 6px;border-radius:4px;font-size:13px;color:#67e8f9}
+  .cred-box{background:#1e1e22;border:1px solid #f59e0b33;border-radius:8px;padding:1rem;margin:.5rem 0}
+  .cred-box strong{color:#fbbf24}
+  .method{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;font-family:monospace}
+  .method-get{background:#10b98122;color:#34d399}
+  .method-post{background:#3b82f622;color:#60a5fa}
+  .method-put{background:#f59e0b22;color:#fbbf24}
+  .method-delete{background:#ef444422;color:#f87171}
+  .method-patch{background:#f59e0b22;color:#fbbf24}
+  .feature{background:#1e1e22;border-radius:8px;padding:1rem;margin:.5rem 0}
+  ol{padding-left:1.5rem}
+  a{color:#818cf8}
+  .badge{display:inline-block;padding:2px 8px;border-radius:9999px;font-size:11px;background:#818cf822;color:#a5b4fc}
+</style>
+</head>
+<body>
+<h1>AI Gency</h1>
+<p>Preview URL: <a href="https://ai-gency.halasai.com" target="_blank">https://ai-gency.halasai.com</a></p>
+<p><em>Generated: 8/11/2026, 5:30:47 AM</em></p>
+
+<h2>🔑 Login Credentials</h2>
+
+<div class="cred-box">
+  <strong>Admin Account</strong><br>
+  Email: <code>admin@aigency.com</code><br>
+  Password: <code>Admin@12345</code><br>
+  Role: <span class="badge">admin</span>
+</div>
+
+<p>Login: <code>/[locale]/login</code> · Register: <code>null</code></p>
+
+<h2>🚀 Quick Start</h2>
+<ol><li>Log in at /en/login with the seeded admin account (admin@aigency.com)</li>
+<li>You'll be routed to /en/admin, which redirects to /en/dashboard</li>
+<li>Explore the workspace modules: Dashboard, Leads, Campaigns, Content, Sales, Analytics, Attribution, Metrics, Playbook, Notifications, Settings</li>
+<li>Log out via the logout action to clear the session cookie</li></ol>
+
+<h2>🧪 Test Guide</h2>
+<div class="feature"><h3>Admin Login</h3><ol><li>Navigate to /en/login</li><li>Enter admin@aigency.com / Admin@12345</li><li>Submit the form</li><li>Verify redirect to /en/admin then /en/dashboard</li></ol></div>
+<div class="feature"><h3>Session Logout</h3><ol><li>While logged in, trigger the logout action</li><li>Confirm POST /api/auth/logout returns { ok: true }</li><li>Verify subsequent requests to protected pages redirect to /en/login</li></ol></div>
+<div class="feature"><h3>Contact Form Submission</h3><ol><li>POST to /api/contact with name, email, and message fields</li><li>Verify a 201 response with { ok: true }</li><li>Confirm a new ContactMessage row is created</li></ol></div>
+<div class="feature"><h3>Media Upload</h3><ol><li>Log in as a user with an upload-eligible role (owner/admin/manager/content/sales)</li><li>POST multipart/form-data with a file field to /api/media/upload</li><li>Verify a 201 response with the saved media metadata</li><li>Fetch the file back via GET /api/media/[orgId]/[key]</li></ol></div>
+<div class="feature"><h3>Role-Gated Admin Area</h3><ol><li>Log in as a non-admin user</li><li>Attempt to visit /en/admin or /en/dashboard-adjacent admin routes</li><li>Verify the middleware redirects away since role-gates.ts restricts 'admin' prefix to the admin role</li></ol></div>
+
+<h2>📄 Pages (15)</h2>
+<table><tr><th>Path</th><th>Name</th><th>Description</th><th>Auth</th></tr>
+<tr><td><code>/[locale]</code></td><td>Workspace Root</td><td>Redirects authenticated users to /[locale]/dashboard; the (app) layout requires auth first</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/login</code></td><td>Login</td><td>Shared email+password login for every role; POSTs to /api/auth/login and routes by returned role</td><td>No</td></tr>
+<tr><td><code>/[locale]/admin</code></td><td>Admin Landing</td><td>Post-login landing for the admin role; redirects to /[locale]/dashboard</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/dashboard</code></td><td>Dashboard</td><td>Main workspace module page (dashboard moduleKey)</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/leads</code></td><td>Leads</td><td>Leads module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/campaigns</code></td><td>Campaigns</td><td>Campaigns module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/content</code></td><td>Content</td><td>Content module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/sales</code></td><td>Sales</td><td>Sales module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/analytics</code></td><td>Analytics</td><td>Analytics module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/attribution</code></td><td>Attribution</td><td>Attribution module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/metrics</code></td><td>Metrics</td><td>Metrics module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/playbook</code></td><td>Playbook</td><td>Playbook module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/notifications</code></td><td>Notifications</td><td>Notifications module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/settings</code></td><td>Settings</td><td>Settings module page</td><td>🔒 Yes</td></tr>
+<tr><td><code>/[locale]/portal</code></td><td>Client Portal</td><td>Client-role approval portal (placeholder); gated to client and admin roles</td><td>🔒 Yes</td></tr>
+</table>
+
+<h2>🔌 API Routes (6)</h2>
+<table><tr><th>Method</th><th>Path</th><th>Description</th><th>Auth</th></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/login</code></td><td>Verifies email+password against the seeded User table and issues a signed session cookie, returning the user's role</td><td></td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/auth/logout</code></td><td>Clears the session cookie</td><td>🔒</td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/contact</code></td><td>Persists a contact message (name/email/message); always returns 200 even if persistence fails</td><td></td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/health</code></td><td>Health probe; returns status ok and timestamp, no auth or DB access</td><td></td></tr>
+<tr><td><span class="method method-post">POST</span></td><td><code>/api/media/upload</code></td><td>Uploads a file (multipart/form-data) into the caller's organization; requires an upload-eligible role (owner/admin/manager/content/sales)</td><td>🔒</td></tr>
+<tr><td><span class="method method-get">GET</span></td><td><code>/api/media/[...path]</code></td><td>Streams a stored media file for an organization; caller must be an authenticated member of that org</td><td>🔒</td></tr>
+</table>
+
+<h2>🗄️ Database (2 models)</h2>
+<p>SQLite via Prisma · Admin user (admin@aigency.com) upserted via prisma/seed-admin.ts, called from prisma/seed.ts</p>
+<table><tr><th>Model</th><th>Fields</th><th>Description</th></tr>
+<tr><td><strong>User</strong></td><td>id: String @id @default(cuid()), email: String @unique, passwordHash: String, name: String?, role: String @default("admin"), createdAt: DateTime @default(now()), updatedAt: DateTime @updatedAt</td><td>Application user with bcrypt-hashed password and a role string (e.g. admin, client) used for route gating</td></tr>
+<tr><td><strong>ContactMessage</strong></td><td>id: String @id @default(cuid()), name: String, email: String, message: String, createdAt: DateTime @default(now())</td><td>Message submitted via the /api/contact form</td></tr>
+</table>
+
+
+<h2>🛡️ Admin Panel</h2>
+<p>URL: <code>/[locale]/admin</code></p>
+<p>Post-login landing for the admin role; redirects into the shared (app) workspace shell rooted at /[locale]/dashboard</p>
+<ul><li>Access all workspace modules (Dashboard, Leads, Campaigns, Content, Sales, Analytics, Attribution, Metrics, Playbook, Notifications, Settings)</li>
+<li>Access the client portal in addition to client-role users</li></ul>
+
+<h2>⚙️ Tech Stack</h2>
+<table>
+<tr><td>Framework</td><td>Next.js 15.1.6 App Router</td></tr>
+<tr><td>Database</td><td>SQLite with Prisma ORM 6.0</td></tr>
+<tr><td>Auth</td><td>Custom signed session cookie (bcryptjs-hashed passwords)</td></tr>
+<tr><td>Styling</td><td>Tailwind CSS 3.4</td></tr>
+<tr><td>Other</td><td>next-intl, clsx, tailwind-merge, class-variance-authority, tsx</td></tr>
+</table>
+
+<h2>🔧 Environment Variables</h2>
+<table><tr><th>Variable</th><th>Value</th><th>Description</th></tr>
+<tr><td><code>DATABASE_URL</code></td><td><code>file:./dev.db</code></td><td>Prisma SQLite connection string</td></tr>
+<tr><td><code>SESSION_SECRET</code></td><td><code>k9Wq3xR7pL2mN6vT8bZ1cY5hJ0dF4sA2gU7eK3nQ9wX6rM8tB1yC5oP0iV4zL2j</code></td><td>HMAC signing key for session cookies</td></tr>
+<tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td>Node environment mode</td></tr>
+</table>
+
+</body>
+</html>

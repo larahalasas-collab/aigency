@@ -1,0 +1,50 @@
+[
+  {
+    "file": "multi-tenant-content-sales-o-1.jpg",
+    "alt": "Two adults discussing a handheld point-of-sale system in a restaurant setting.",
+    "provider": "Pexels",
+    "photographer": "SpotOn POS",
+    "photographerUrl": "https://www.pexels.com/@spoton-pos-2160258094",
+    "providerUrl": "https://www.pexels.com"
+  },
+  {
+    "file": "multi-tenant-content-sales-o-2.jpg",
+    "alt": "Yellow Scrabble tiles spelling 'sales' on a vibrant blue background. Perfect for marketing and business themes.",
+    "provider": "Pexels",
+    "photographer": "Ann H",
+    "photographerUrl": "https://www.pexels.com/@ann-h-45017",
+    "providerUrl": "https://www.pexels.com"
+  },
+  {
+    "file": "multi-tenant-content-sales-o-3.jpg",
+    "alt": "Operator in a modern control room managing technological systems in El Agustino, Lima.",
+    "provider": "Pexels",
+    "photographer": "Fernando Narvaez",
+    "photographerUrl": "https://www.pexels.com/@fernando-narvaez-2150621466",
+    "providerUrl": "https://www.pexels.com"
+  },
+  {
+    "file": "multi-tenant-content-1.jpg",
+    "alt": "Close-up of green network cables plugged into server ports, showcasing technology setup.",
+    "provider": "Pexels",
+    "photographer": "Brett Sayles",
+    "photographerUrl": "https://www.pexels.com/@brett-sayles",
+    "providerUrl": "https://www.pexels.com"
+  },
+  {
+    "file": "multi-tenant-content-2.jpg",
+    "alt": "Three adults examining a house for rent sign outdoors, depicting diverse and inclusive interest in rental properties.",
+    "provider": "Pexels",
+    "photographer": "Ivan S",
+    "photographerUrl": "https://www.pexels.com/@ivan-s",
+    "providerUrl": "https://www.pexels.com"
+  },
+  {
+    "file": "multi-tenant-content-3.jpg",
+    "alt": "Detailed view of blue ethernet cables connected to a network switch in a data center.",
+    "provider": "Pexels",
+    "photographer": "Brett Sayles",
+    "photographerUrl": "https://www.pexels.com/@brett-sayles",
+    "providerUrl": "https://www.pexels.com"
+  }
+]

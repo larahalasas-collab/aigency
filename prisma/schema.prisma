@@ -1,0 +1,41 @@
+// Factory prisma bundle — base schema. Bundle model fragments
+// (prisma/_bundles/*.prisma) are auto-merged below by the scaffold stage.
+
+generator client {
+  provider = "prisma-client-js"
+  // NO custom `output` — Prisma's default (<project>/node_modules/.prisma/client)
+  // is exactly what `@prisma/client` re-exports from. A custom path resolves
+  // RELATIVE TO prisma/ (→ prisma/node_modules/.prisma/client), leaving the
+  // root client empty → "@prisma/client did not initialize". (deploy rule
+  // prisma-generator-no-custom-output.) Workspaces live outside the factory
+  // repo, so there's no parent-pollution concern.
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Factory contact bundle — ContactMessage model (merged into schema.prisma).
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+// Factory auth bundle — User model fragment.
+// The prisma bundle merges this into prisma/schema.prisma automatically.
+// If assembling the schema by hand, paste this block in (once).
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+

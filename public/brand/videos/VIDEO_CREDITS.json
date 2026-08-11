@@ -1,0 +1,18 @@
+[
+  {
+    "file": "multi-tenant-content-sales-o-video-1.mp4",
+    "alt": "multi-tenant Content Sales Operations video",
+    "credit": "Yan Krukau",
+    "creditUrl": "https://www.pexels.com/@yankrukov",
+    "provider": "pexels",
+    "durationSec": 11
+  },
+  {
+    "file": "multi-tenant-content-sales-o-video-2.mp4",
+    "alt": "multi-tenant Content Sales Operations video",
+    "credit": "Yan Krukau",
+    "creditUrl": "https://www.pexels.com/@yankrukov",
+    "provider": "pexels",
+    "durationSec": 11
+  }
+]
