@@ -22,11 +22,34 @@
  */
 export type RoleGate = { prefix: string; allow: string[] };
 
+/**
+ * The internal team. Everyone EXCEPT `client` — a `client`-role user only ever
+ * sees the minimal /portal, never a staff workspace module. (The (app) route
+ * group's parentheses are NOT a URL segment, so each staff module's own first
+ * segment — leads, sales, content, … — is what the middleware matches.)
+ */
+export const STAFF_ROLES = ['owner', 'admin', 'manager', 'sales', 'content'] as const;
+
+/** Every first-segment prefix under the authenticated (app) workspace. */
+const APP_MODULE_PREFIXES = [
+  'dashboard',
+  'leads',
+  'sales',
+  'content',
+  'campaigns',
+  'attribution',
+  'metrics',
+  'analytics',
+  'notifications',
+  'playbook',
+  'settings',
+] as const;
+
 export const ROLE_GATES: RoleGate[] = [
   { prefix: 'admin', allow: ['admin'] },
   // client-portal module: /[locale]/portal is client-role-only (admin allowed too).
   { prefix: 'portal', allow: ['client', 'admin'] },
-  // Examples — add the role-scoped areas your app actually ships:
-  // { prefix: 'agent', allow: ['agent', 'admin'] },
-  // { prefix: 'dashboard', allow: ['staff', 'admin'] },
+  // Staff workspace: a role=client session is blocked BEFORE render from every
+  // (app) module — it can only reach /portal above.
+  ...APP_MODULE_PREFIXES.map((prefix) => ({ prefix, allow: [...STAFF_ROLES] })),
 ];

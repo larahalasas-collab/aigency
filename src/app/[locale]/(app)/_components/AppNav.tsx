@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/components/ui/cn';
 import { APP_MODULES } from './modules';
 import { ModuleIcon } from './icons';
+import { NotificationBell } from './NotificationBell';
 
 export function AppNav({ locale, children }: { locale: string; children: React.ReactNode }) {
   const pathname = usePathname() || '';
@@ -31,6 +32,12 @@ export function AppNav({ locale, children }: { locale: string; children: React.R
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Workspace toolbar: the in-app notification bell lives in the chrome so
+          every module page exposes it at every breakpoint. */}
+      <div className="flex items-center justify-end pt-3">
+        <NotificationBell locale={locale} label={t('notifications')} />
+      </div>
+
       {/* Mobile: horizontally scrollable module strip (no data hidden) */}
       <nav
         aria-label={t('dashboard')}

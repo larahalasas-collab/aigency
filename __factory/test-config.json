@@ -21,6 +21,46 @@
       "role": "admin",
       "loginPath": "/en/login",
       "note": "Workspace owner — full access to every module page"
+    },
+    {
+      "label": "Owner",
+      "email": "owner@aigency.com",
+      "password": "Demo@12345",
+      "role": "owner",
+      "loginPath": "/en/login",
+      "note": "Agency owner — full access incl. budgets & approvals"
+    },
+    {
+      "label": "Manager",
+      "email": "manager@aigency.com",
+      "password": "Demo@12345",
+      "role": "manager",
+      "loginPath": "/en/login",
+      "note": "Sees all leads, approvals, reassignment queue"
+    },
+    {
+      "label": "Sales rep",
+      "email": "sales@aigency.com",
+      "password": "Demo@12345",
+      "role": "sales",
+      "loginPath": "/en/login",
+      "note": "Sales portal — sees only their assigned leads (RLS)"
+    },
+    {
+      "label": "Content",
+      "email": "content@aigency.com",
+      "password": "Demo@12345",
+      "role": "content",
+      "loginPath": "/en/login",
+      "note": "Content kanban, publications, media library"
+    },
+    {
+      "label": "Client",
+      "email": "client@aigency.com",
+      "password": "Demo@12345",
+      "role": "client",
+      "loginPath": "/en/login",
+      "note": "Minimal portal — review/approve content shared with them"
     }
   ],
   "entryPaths": [
@@ -30,5 +70,5 @@
     { "label": "Leads", "path": "/en/leads", "audience": "admin" },
     { "label": "Team & Settings", "path": "/en/settings", "audience": "admin" }
   ],
-  "notes": "AI Gency is an authenticated workspace. Every module page is a placeholder with an honest 'coming soon' empty state (no fabricated data yet). Sign in with the seeded admin, then use the left sidebar to browse the 11 modules. UI is tri-lingual (English / العربية / 中文) via the header language switcher; Arabic renders right-to-left."
+  "notes": "AI Gency is an authenticated multi-tenant workspace. The seed creates a demo org with sample leads, content, publications, metrics, a campaign and notifications, plus one user per role (all demo users share password Demo@12345; admin is Admin@12345). Sign in and use the left sidebar to browse the modules. Sales reps see only their assigned leads (RLS); managers/owner/admin see all. UI is tri-lingual (English / العربية / 中文); Arabic renders right-to-left."
 }

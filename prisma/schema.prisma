@@ -13,7 +13,12 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
+  // Factory rule "GENERATED APPS ALWAYS USE SQLITE": keep the LITERAL path.
+  // The docker-entrypoint symlinks /app/prisma/dev.db -> /data/dev.db (the
+  // persistent volume). env("DATABASE_URL") breaks in the container: .env is
+  // dockerignored, so `prisma db push`, the seed, and the runtime client all
+  // die with "Environment variable not found: DATABASE_URL".
+  url      = "file:./dev.db"
 }
 
 // Factory contact bundle — ContactMessage model (merged into schema.prisma).
@@ -25,17 +30,358 @@ model ContactMessage {
   createdAt DateTime @default(now())
 }
 
-// Factory auth bundle — User model fragment.
-// The prisma bundle merges this into prisma/schema.prisma automatically.
-// If assembling the schema by hand, paste this block in (once).
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Gency — org-scoped multi-tenant schema (CRM + Content + Attribution +
+// Campaigns + Analytics). SQLite-only: no enums (status/level/role are Strings),
+// no scalar arrays (lists stored as related rows or JSON/CSV Strings), no @db.*
+// native types, Decimal → Float. Every tenant table carries `organizationId`
+// (indexed) — see src/lib/tenancy/org-scope.ts for the scoping helpers.
+// ─────────────────────────────────────────────────────────────────────────────
 
+/// A tenant. All data access is scoped to one Organization.
+model Organization {
+  id   String @id @default(cuid())
+  name String
+  slug String @unique // public lead-form URL: /f/{slug}, /l/{slug} redirects here
+
+  plan     String  @default("free") // billing plan slug — Stripe-ready (OrgLike.plan)
+  timezone String  @default("Asia/Riyadh") // org timezone for scheduling
+  logoUrl  String?
+
+  // ── Campaign / spend governance (enforced in API + Edge, not just UI) ──
+  monthlyCap             Float? // org-wide monthly spend cap (null = no cap)
+  monthlyCapCurrency     String @default("SAR")
+  spendApprovalThreshold Float? // spend above this needs manager/owner approval
+
+  // ── Content settings ──
+  hashtagMaxJson String? // JSON: per-platform hashtag max, e.g. {"instagram":30,"tiktok":5}
+  settingsJson   String? // JSON: integrations (Resend/Turnstile/WhatsApp keys), misc
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users         User[]
+  leads         Lead[]
+  touches       Touch[]
+  contents      Content[]
+  publications  Publication[]
+  approvals     ContentApproval[]
+  campaigns     Campaign[]
+  spendEntries  SpendEntry[]
+  metrics       Metric[]
+  notifications Notification[]
+  events        Event[]
+}
+
+// Factory auth bundle — User model (extended with org membership + activation).
+// Base fields (id/email/passwordHash/name/role/createdAt/updatedAt) are
+// bundle-owned and re-asserted before build — keep them; org fields are additive.
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
   name         String?
-  role         String   @default("admin")
+  role         String   @default("admin") // owner|admin|manager|sales|content|client
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // ── Org membership (additive; nullable so the bundle admin upsert still works) ──
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  isActive       Boolean       @default(true) // deactivating a rep queues their leads for reassignment
+
+  assignedLeads Lead[]         @relation("LeadAssignedRep")
+  touches       Touch[]
+  notifications Notification[]
+
+  @@index([organizationId])
 }
 
+/// A CRM lead. platform+handle is the natural key we WARN on (soft dedup), never
+/// a hard unique — a rep may deliberately re-add. `source` is MANDATORY (no
+/// default) so manual + public-form + import all record where the lead came from.
+model Lead {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  platform    String // instagram|tiktok|whatsapp|x|snapchat|other
+  handle      String
+  name        String?
+  contactJson String? // JSON: { phone, email, whatsapp, ... } — one-click copy in UI
+  summary     String?
+
+  level      String  @default("L0") // L0|L1|L2|L3 — L2/L3 triggers auto-assignment
+  status     String  @default("new") // new|engaging|negotiating|qualified|client|lost
+  lostReason String? // REQUIRED (server-enforced) when status = 'lost'
+
+  // ── Assignment ──
+  assignedRepId     String?
+  assignedRep       User?   @relation("LeadAssignedRep", fields: [assignedRepId], references: [id], onDelete: SetNull)
+  needsReassignment Boolean @default(false) // rep deactivated → manager reassignment queue
+
+  // ── Attribution / source (source is mandatory) ──
+  source              String // publication|campaign|direct|other
+  sourcePublicationId String?
+  sourcePublication   Publication? @relation(fields: [sourcePublicationId], references: [id], onDelete: SetNull)
+  sourceCampaignId    String?
+
+  // ── Deal fields ──
+  service       String?
+  expectedValue Float?
+  currency      String? // SAR|USD|CNY
+
+  // ── Follow-up ──
+  nextActionAt DateTime?
+  lastTouchAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  touches Touch[]
+
+  @@index([organizationId])
+  @@index([organizationId, assignedRepId])
+  @@index([organizationId, status])
+  @@index([organizationId, level])
+  @@index([organizationId, platform, handle])
+  @@index([sourcePublicationId])
+}
+
+/// One interaction on a lead. Logging a touch REQUIRES nextActionAt + note unless
+/// the lead is client/lost (enforced in the API/Edge layer, not just the UI).
+model Touch {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  channel   String // whatsapp|call|dm|email|other
+  direction String // in|out
+  message   String?
+  note      String?
+
+  nextActionAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([leadId])
+}
+
+/// A content item moving through the kanban pipeline.
+model Content {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  title        String
+  body         String?
+  stage        String  @default("idea") // idea|draft|producing|review|ready|scheduled|published
+  hashtagsJson String? // JSON array of hashtag strings
+  mediaJson    String? // JSON array of media keys (org-isolated storage) referenced
+
+  clientVisible Boolean @default(false) // exposes a minimal read/approve portal to role=client
+  authorId      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  publications Publication[]
+  approvals    ContentApproval[]
+
+  @@index([organizationId])
+  @@index([organizationId, stage])
+}
+
+/// One publication row per target platform. Each carries its own status,
+/// schedule and a unique tracking_slug driving the /l/{slug} attribution link.
+model Publication {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  contentId String
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  platform String
+  status   String @default("draft") // draft|scheduled|published
+
+  scheduledAt      DateTime?
+  audienceTimezone String? // optional override of the org timezone
+  publishedAt      DateTime?
+
+  trackingSlug    String    @unique // public short link /l/{trackingSlug} → org lead form
+  metricsLoggedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  metrics         Metric[]
+  campaigns       Campaign[]
+  attributedLeads Lead[]
+
+  @@index([organizationId])
+  @@index([contentId])
+}
+
+/// Internal (manager/admin) or external (client) approval on a content item.
+/// Content cannot move to Ready while a requested client approval is pending.
+model ContentApproval {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  contentId String
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  type       String // internal|client
+  status     String  @default("pending") // pending|approved|changes_requested
+  reviewerId String?
+  comment    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([contentId])
+}
+
+/// A paid campaign promoting a published publication. HARD CAPS (budget +
+/// org monthly cap) and the approval gate are enforced in the API/Edge layer.
+model Campaign {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  publicationId String?
+  publication   Publication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+
+  name     String
+  budget   Float
+  currency String @default("SAR") // SAR|USD|CNY
+  status   String @default("proposed") // proposed|active|completed|needs_review
+
+  spentAmount  Float   @default(0) // running total — cap-checked before any increment
+  approvedById String? // manager/owner who cleared the approval gate
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  spendEntries SpendEntry[]
+
+  @@index([organizationId])
+  @@index([organizationId, status])
+  @@index([publicationId])
+}
+
+/// A single spend line on a campaign. Rejected server-side if it would push the
+/// campaign over budget OR the org over its monthly cap.
+model SpendEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  amount   Float
+  currency String
+  note     String?
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([campaignId])
+}
+
+/// A weekly performance snapshot for a publication. Sets metricsLoggedAt upstream.
+model Metric {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  views           Int   @default(0)
+  likes           Int   @default(0)
+  comments        Int   @default(0)
+  saves           Int   @default(0)
+  followersGained Int   @default(0)
+  cost            Float @default(0)
+
+  loggedAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([publicationId])
+}
+
+/// Channel-agnostic notification. `channel` lets in-app / email / (future)
+/// WhatsApp share one table; `userId` null = broadcast to the whole team.
+model Notification {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type    String // overdue_digest|stale_escalation|approval_request|publish_due|reassignment
+  channel String  @default("in_app") // in_app|email|whatsapp
+  title   String
+  body    String?
+
+  entityType String? // lead|content|publication|campaign
+  entityId   String?
+
+  readAt    DateTime?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([organizationId, userId])
+  @@index([organizationId, readAt])
+}
+
+/// Audit log — org-scoped `Event` rows. Shape is fixed by src/lib/tenancy/audit.ts.
+model Event {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  userId   String? // actor, null for system events
+  type     String // e.g. 'auth.login', 'lead.create', 'user.deactivate'
+  metadata String? // JSON-encoded details (SQLite has no Json)
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([organizationId, type])
+}
+
+/// Optional persisted session (auth also supports a stateless signed cookie).
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Login attempt log — rate-limiting / lockout / audit.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String?
+  success   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
