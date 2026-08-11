@@ -46,7 +46,13 @@ const APP_MODULE_PREFIXES = [
 ] as const;
 
 export const ROLE_GATES: RoleGate[] = [
-  { prefix: 'admin', allow: ['admin'] },
+  // The canonical login routes both `admin` AND `owner` to /<locale>/admin
+  // (login page isAdmin regex matches "owner"). That page just forwards to
+  // /dashboard — which already allows every STAFF_ROLE incl. owner. If `owner`
+  // were not allowed through this gate, the seeded owner account would be
+  // bounced straight back to /login right after a successful sign-in (the
+  // "logged in then immediately kicked out" bug).
+  { prefix: 'admin', allow: ['admin', 'owner'] },
   // client-portal module: /[locale]/portal is client-role-only (admin allowed too).
   { prefix: 'portal', allow: ['client', 'admin'] },
   // Staff workspace: a role=client session is blocked BEFORE render from every

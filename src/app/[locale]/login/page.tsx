@@ -8,10 +8,16 @@
  * iteration can restyle it freely without changing the logic.
  */
 import { useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const router = useRouter();
+  const params = useParams();
+  // Keep the user in the locale they signed in with. Hardcoding `/en/admin` (or
+  // pushing to a bare `/`) dropped the active locale and forced an extra
+  // `/ → /en` redirect hop after login, an Arabic user at /ar/login was thrown
+  // to the English app, and the bounce reads as "kicked out".
+  const locale = (Array.isArray(params?.locale) ? params?.locale[0] : params?.locale) || 'en';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -35,7 +41,10 @@ export default function LoginPage() {
         // be pushed to the admin home they can't access.
         const role = String((data as { role?: string }).role || '').toLowerCase();
         const isAdmin = /admin|owner|super[-_ ]?admin|operator/.test(role);
-        router.push(isAdmin ? '/en/admin' : '/');
+        // Route by role, staying in the current locale. `/${locale}` resolves to
+        // the (app) workspace root, which then role-lands staff → /dashboard and
+        // client → /portal, so a valid session is never bounced back to /login.
+        router.push(isAdmin ? `/${locale}/admin` : `/${locale}`);
         router.refresh();
         return;
       }
