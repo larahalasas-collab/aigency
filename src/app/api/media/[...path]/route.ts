@@ -7,7 +7,12 @@
  * key can never escape the org directory. A missing file / unsafe key → 404.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getMediaSession, assertCanReadMedia, readMedia } from '@/lib/storage';
+import {
+  getMediaSession,
+  assertCanReadMedia,
+  readMedia,
+  verifyMediaSignature,
+} from '@/lib/storage';
 import { AuthorizationError } from '@/lib/tenancy';
 
 export const runtime = 'nodejs';
@@ -27,8 +32,14 @@ export async function GET(
     const [organizationId, ...rest] = parts;
     const key = rest.join('/');
 
-    const session = await getMediaSession();
-    assertCanReadMedia(session, organizationId); // throws AuthorizationError (401/403)
+    // Access is granted by EITHER a valid signed URL (the mirror companion /
+    // agent, which has no cookie) OR an authenticated member of the org.
+    const exp = _request.nextUrl.searchParams.get('exp');
+    const sig = _request.nextUrl.searchParams.get('sig');
+    if (!verifyMediaSignature(organizationId, key, exp, sig)) {
+      const session = await getMediaSession();
+      assertCanReadMedia(session, organizationId); // throws AuthorizationError (401/403)
+    }
 
     const found = await readMedia(organizationId, key);
     if (!found) {

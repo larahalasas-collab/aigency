@@ -34,6 +34,9 @@ export {
   deleteMedia,
   listMedia,
   mediaExists,
+  signMediaUrl,
+  verifyMediaSignature,
+  SIGNED_URL_TTL_MS,
 } from './storage';
 
 export {

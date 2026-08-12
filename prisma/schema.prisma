@@ -55,22 +55,30 @@ model Organization {
 
   // ── Content settings ──
   hashtagMaxJson String? // JSON: per-platform hashtag max, e.g. {"instagram":30,"tiktok":5}
-  settingsJson   String? // JSON: integrations (Resend/Turnstile/WhatsApp keys), misc
+  settingsJson   String? // JSON: pillarsJson, publishPeakJson (per-platform China-peak local time),
+  //         approvalMode ("pre"|"post"), sensitiveTopics[], integrations, misc
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users         User[]
-  leads         Lead[]
-  touches       Touch[]
-  contents      Content[]
-  publications  Publication[]
-  approvals     ContentApproval[]
-  campaigns     Campaign[]
-  spendEntries  SpendEntry[]
-  metrics       Metric[]
-  notifications Notification[]
-  events        Event[]
+  users           User[]
+  leads           Lead[]
+  touches         Touch[]
+  contents        Content[]
+  publications    Publication[]
+  approvals       ContentApproval[]
+  campaigns       Campaign[]
+  spendEntries    SpendEntry[]
+  metrics         Metric[]
+  notifications   Notification[]
+  events          Event[]
+  // ── AI-agent operations (registry, runs, platform accounts, publish queue, inbox, bot) ──
+  agents          Agent[]
+  agentRuns       AgentRun[]
+  accounts        PlatformAccount[]
+  publishJobs     PublishJob[]
+  inboundMessages InboundMessage[]
+  telegramConfig  TelegramConfig?
 }
 
 // Factory auth bundle — User model (extended with org membership + activation).
@@ -89,6 +97,12 @@ model User {
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   isActive       Boolean       @default(true) // deactivating a rep queues their leads for reassignment
+
+  // ── Telegram binding: only an ACTIVE user whose telegramUserId matches the
+  // webhook sender may command the manager bot (§11 security). Unique so a
+  // Telegram account maps to exactly one system user.
+  telegramUserId String? @unique
+  lang           String  @default("en") // en|ar|zh — UI language for this user
 
   assignedLeads Lead[]         @relation("LeadAssignedRep")
   touches       Touch[]
@@ -135,10 +149,22 @@ model Lead {
   nextActionAt DateTime?
   lastTouchAt  DateTime?
 
+  // ── Curated supplier database (§9): a Lead exists ONLY for a qualified Chinese
+  // factory/brand asking about selling in Saudi / company setup — NEVER individuals,
+  // students, general questions, competitors, or spam (those pollute the DB).
+  companyName       String?
+  productCategory   String?
+  products          String? // free text / CSV of the supplier's products
+  region            String? // e.g. Guangdong, Zhejiang
+  supplyChainStable Boolean @default(false)
+  vetted            Boolean @default(false) // set by a HUMAN, not the qualifier agent
+  directoryOptIn    Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  touches Touch[]
+  touches         Touch[]
+  inboundMessages InboundMessage[]
 
   @@index([organizationId])
   @@index([organizationId, assignedRepId])
@@ -186,6 +212,13 @@ model Content {
   hashtagsJson String? // JSON array of hashtag strings
   mediaJson    String? // JSON array of media keys (org-isolated storage) referenced
 
+  // ── Agent content-production pipeline (§7) ──
+  rawMediaJson  String? // JSON array of raw uploaded media keys (before the editor agent)
+  editBrief     String? // the editor agent's brief (crop/subtitle/vertical/montage notes)
+  readyMediaJson String? // JSON array of ready-to-publish media keys (after edit)
+  pillar        String? // saudi_opportunity|how_to_enter|success_story|behind_scenes
+  lang          String  @default("zh") // zh|ar|en — content language (Chinese for CN platforms)
+
   clientVisible Boolean @default(false) // exposes a minimal read/approve portal to role=client
   authorId      String?
 
@@ -219,12 +252,19 @@ model Publication {
   trackingSlug    String    @unique // public short link /l/{trackingSlug} → org lead form
   metricsLoggedAt DateTime?
 
+  // ── Mirror-first publishing (§8): everything must look manually produced ──
+  publishMethod String  @default("mirror") // mirror|manual — mirror = iPhone Mirroring station
+  caption       String? // prepared caption the agent/human posts verbatim
+  hashtagsJson  String? // JSON array of hashtags (≤ platform cap, enforced server-side)
+  noAiMark      Boolean @default(true) // NEVER tap AI-cover/AI-generate — always manual look
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   metrics         Metric[]
   campaigns       Campaign[]
   attributedLeads Lead[]
+  publishJobs     PublishJob[]
 
   @@index([organizationId])
   @@index([contentId])
@@ -384,4 +424,176 @@ model LoginAttempt {
   createdAt DateTime @default(now())
 
   @@index([email])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI-AGENT OPERATIONS — a TEAM of specialized agents produces/publishes content,
+// triages inbound, and qualifies leads. Execution tool is chosen by ACCOUNT SAFETY:
+// organic publish/reply → MIRROR (device), research/ads/analytics → BROWSER,
+// content generation/triage → CLOUD (LLM). See the change request §1–§14.
+// SQLite: String statuses, JSON-in-String, Float not Decimal, every table org-scoped.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A single specialized agent in the registry. Each row has its own mission,
+/// system prompt, tools, limits, host and an independent development scope so it
+/// can be tuned/measured on its own (via AgentRun).
+model Agent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  key     String // manager|planner|copywriter|editor|publisher|community|qualifier|analyst|promoter
+  name    String
+  mission String
+  host    String // cloud|browser|device — cloud=LLM, browser=Playwright, device=iPhone Mirroring
+  model   String? // optional LLM model override
+
+  systemPrompt String
+  toolsJson    String  @default("[]") // JSON array of tool ids the agent may use
+  limitsJson   String  @default("{}") // JSON: caps/cadence/token budget/spend — enforced server-side
+  scopeJson    String  @default("{}") // JSON: responsibility + development track (measurement scope)
+  status       String  @default("active") // active|paused
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, key]) // one agent per key per org
+  @@index([organizationId])
+  @@index([organizationId, status])
+}
+
+/// One execution of an agent — the unit each agent's development scope is measured on.
+model AgentRun {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  agentKey     String // matches Agent.key
+  inputSummary String?
+  outputRef    String? // reference/id to the produced artifact (content, reply, report…)
+  tokens       Int      @default(0)
+  status       String   @default("ok") // ok|error
+  error        String?
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([organizationId])
+  @@index([organizationId, agentKey])
+}
+
+/// The manager bot config per org (cloud webhook replaces HALAS's old local bridge).
+model TelegramConfig {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  botToken      String // NEVER committed as a real secret — set at deploy/admin time
+  webhookSecret String // verifies inbound webhook calls
+  status        String @default("active") // active|paused
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A social platform account, stored as DATA (never hardcoded). weeklyTarget drives
+/// the planner's volume; surface separates organic (app/mirror) from browser accounts.
+model PlatformAccount {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  platform     String // douyin|rednote|wechat_mp|wechat_channels|livestream
+  handle       String
+  surface      String  @default("app") // app|browser — app=organic via mirror, browser=analytics/ads
+  authStatus   String  @default("active") // active|expired
+  profileRef   String? // persisted browser profile (analytics/ads only)
+  weeklyTarget Int     @default(0) // posts/videos per week (data-driven cadence)
+  lastAuthAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([organizationId, platform])
+}
+
+/// The publisher execution queue. Lease-based atomic claiming by the mirror agent;
+/// a job that fails after maxAttempts (or has no online agent by scheduledAt+15min)
+/// flips to method="manual" and surfaces in the human worklist — the pipeline never stalls.
+model PublishJob {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  platform String
+  agentKey String @default("publisher")
+  method   String @default("mirror") // mirror|manual
+  status   String @default("queued") // queued|claimed|running|done|failed|canceled
+
+  scheduledAt      DateTime
+  claimedByAgentId String?
+  claimedAt        DateTime?
+  leaseExpiresAt   DateTime?
+  attempts         Int       @default(0)
+  maxAttempts      Int       @default(2)
+  lastError        String?
+  resultJson       String? // JSON: { postUrl, postId }
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status, method])
+  @@index([organizationId, scheduledAt])
+  @@index([publicationId])
+}
+
+/// An inbound comment/DM. Triaged FIRST (category/isCompany/worthLogging/worthReply/
+/// confidence) — a Lead is created ONLY when worthLogging; a reply is drafted ONLY when
+/// worthReply; low confidence → needsReview. The agent NEVER auto-sends; only the content
+/// officer's APPROVED finalReply is pulled and sent on the device.
+model InboundMessage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  platform     String
+  externalId   String? // platform message id (soft-dedup)
+  authorHandle String?
+  text         String
+  direction    String @default("in") // in|out
+
+  // ── Triage (set by the server before any log/reply decision) ──
+  category        String  @default("other") // business_prospect|general_question|individual|student|competitor|spam|off_topic|other
+  isCompany       Boolean @default(false)
+  worthLogging    Boolean @default(false)
+  worthReply      Boolean @default(false)
+  triageConfidence Float  @default(0)
+  triageReason    String?
+  needsReview     Boolean @default(false)
+
+  // ── Reply (AI draft → human-approved final; agent sends ONLY approved) ──
+  aiReply    String? // AI draft
+  finalReply String? // the content officer's edit
+  status     String  @default("new") // new|triaged|drafted|approved|sent|dismissed|filtered
+
+  approvedById String?
+  approvedAt   DateTime?
+
+  leadLevel String @default("L0") // L0|L1|L2|L3
+  handedOff Boolean @default(false)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status])
+  @@index([organizationId, needsReview])
+  @@index([organizationId, platform])
+  @@index([leadId])
 }

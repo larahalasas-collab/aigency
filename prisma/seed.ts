@@ -6,12 +6,18 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { seedAdmin } from './seed-admin';
+import { seedAgents } from './seed-agents';
 
 const prisma = new PrismaClient();
 
 const ORG_SLUG = 'ai-gency';
 const ADMIN_EMAIL = 'admin@aigency.com';
 const DEMO_PASSWORD = 'Demo@12345';
+
+// Telegram bindings come from ENV, never a named person (§17: users are defined by
+// ROLE). Unset in dev → no binding (the webhook simply ignores unknown senders).
+const CONTENT_TELEGRAM_USER_ID = process.env.CONTENT_TELEGRAM_USER_ID || null;
+const OWNER_TELEGRAM_USER_ID = process.env.OWNER_TELEGRAM_USER_ID || null;
 
 /** One demo user per role — mirrored byte-for-byte in __factory/test-config.json. */
 const DEMO_USERS = [
@@ -23,6 +29,34 @@ const DEMO_USERS = [
   { email: 'client@aigency.com', name: 'Faisal Client', role: 'client' },
 ] as const;
 
+/** Content pillar mix the planner must maintain (§4). */
+const PILLARS = {
+  saudi_opportunity: 0.3, // Saudi market opportunity
+  how_to_enter: 0.3, // MISA/CR, Noon/Amazon.sa/Salla, payments, warehousing
+  success_story: 0.2, // client success stories
+  behind_scenes: 0.2, // behind the scenes & trust
+};
+
+/** Per-platform China-peak local publish time (§3, §12). */
+const PUBLISH_PEAK = {
+  douyin: '20:00',
+  rednote: '21:00',
+  wechat_mp: '08:00',
+  wechat_channels: '19:30',
+  livestream: '20:00',
+};
+
+const SENSITIVE_TOPICS = ['clients', 'government', 'legal', 'religion', 'politics'];
+
+/** The 4 platform accounts + livestream, seeded as DATA (§3). weeklyTarget drives cadence. */
+const PLATFORM_ACCOUNTS = [
+  { platform: 'douyin', handle: '抖音Halas', surface: 'app', weeklyTarget: 6 },
+  { platform: 'rednote', handle: '沙特商务通Halas', surface: 'app', weeklyTarget: 5 },
+  { platform: 'wechat_mp', handle: 'Halas公众号', surface: 'app', weeklyTarget: 1 },
+  { platform: 'wechat_channels', handle: 'Halas视频号', surface: 'app', weeklyTarget: 7 },
+  { platform: 'livestream', handle: 'Halas直播', surface: 'app', weeklyTarget: 1 },
+] as const;
+
 /** Days from now → Date (negative = past). */
 function daysFromNow(days: number): Date {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -32,10 +66,28 @@ async function main() {
   // 1) Bundle admin (email + password login).
   await seedAdmin(prisma);
 
-  // 2) Demo organization (tenant).
+  // 2) Organization (tenant). settingsJson carries the agent-ops config (§4, §10, §12).
+  const settingsJson = JSON.stringify({
+    pillarsJson: PILLARS,
+    publishPeakJson: PUBLISH_PEAK,
+    approvalMode: 'pre', // month 1: batch approved before shooting/publishing (§10)
+    sensitiveTopics: SENSITIVE_TOPICS,
+    timezone: 'Asia/Riyadh',
+  });
+  const hashtagMaxJson = JSON.stringify({
+    instagram: 30,
+    tiktok: 5,
+    x: 3,
+    snapchat: 10,
+    // CN platforms (§3)
+    douyin: 5,
+    rednote: 5,
+    wechat_mp: 5,
+    wechat_channels: 5,
+  });
   const org = await prisma.organization.upsert({
     where: { slug: ORG_SLUG },
-    update: {},
+    update: { settingsJson, hashtagMaxJson },
     create: {
       name: 'AI Gency',
       slug: ORG_SLUG,
@@ -44,7 +96,8 @@ async function main() {
       monthlyCap: 50000,
       monthlyCapCurrency: 'SAR',
       spendApprovalThreshold: 5000,
-      hashtagMaxJson: JSON.stringify({ instagram: 30, tiktok: 5, x: 3, snapchat: 10 }),
+      hashtagMaxJson,
+      settingsJson,
     },
   });
 
@@ -54,13 +107,20 @@ async function main() {
     data: { organizationId: org.id, isActive: true },
   });
 
-  // 4) One user per role.
+  // 4) One user per role. The Telegram binding is by ROLE, from env (never a person):
+  //    the content officer (role=content) commands the manager bot; the owner receives
+  //    sensitive-topic/spend escalations.
+  const telegramByRole: Record<string, string | null> = {
+    content: CONTENT_TELEGRAM_USER_ID,
+    owner: OWNER_TELEGRAM_USER_ID,
+  };
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
   const users: Record<string, string> = {};
   for (const u of DEMO_USERS) {
+    const telegramUserId = telegramByRole[u.role] ?? null;
     const created = await prisma.user.upsert({
       where: { email: u.email },
-      update: { name: u.name, role: u.role, organizationId: org.id, isActive: true },
+      update: { name: u.name, role: u.role, organizationId: org.id, isActive: true, telegramUserId },
       create: {
         email: u.email,
         passwordHash,
@@ -68,11 +128,41 @@ async function main() {
         role: u.role,
         organizationId: org.id,
         isActive: true,
+        telegramUserId,
       },
     });
     users[u.email] = created.id;
   }
   console.log('[seed] org + role users ready:', org.slug);
+
+  // 4b) Platform accounts (data-driven cadence, §3). Idempotent per (org, platform).
+  for (const acc of PLATFORM_ACCOUNTS) {
+    const existing = await prisma.platformAccount.findFirst({
+      where: { organizationId: org.id, platform: acc.platform },
+      select: { id: true },
+    });
+    if (existing) {
+      await prisma.platformAccount.update({
+        where: { id: existing.id },
+        data: { handle: acc.handle, surface: acc.surface, weeklyTarget: acc.weeklyTarget },
+      });
+    } else {
+      await prisma.platformAccount.create({
+        data: {
+          organizationId: org.id,
+          platform: acc.platform,
+          handle: acc.handle,
+          surface: acc.surface,
+          weeklyTarget: acc.weeklyTarget,
+          authStatus: 'active',
+        },
+      });
+    }
+  }
+  console.log('[seed] platform accounts ready');
+
+  // 4c) The 9-agent registry (idempotent upsert by [org, key]).
+  await seedAgents(prisma, org.id);
 
   // Reps available for auto-assignment.
   const rep1 = users['sales@aigency.com'];

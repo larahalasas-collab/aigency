@@ -42,6 +42,26 @@ const PATHS: Record<ModuleKey, React.ReactNode> = {
       <path d="M8 13h8M8 17h6" />
     </>
   ),
+  inbox: (
+    <>
+      <path d="M4 13l2.2-7.2a2 2 0 0 1 1.9-1.4h7.8a2 2 0 0 1 1.9 1.4L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" />
+      <path d="M4 13h4a2 2 0 0 1 2 2 2 2 0 0 0 4 0 2 2 0 0 1 2-2h4" />
+    </>
+  ),
+  worklist: (
+    <>
+      <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" />
+      <path d="M8 6H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2" />
+      <path d="m9 13 2 2 4-4" />
+    </>
+  ),
+  agents: (
+    <>
+      <rect x="5" y="8" width="14" height="11" rx="2" />
+      <path d="M12 3v3M9 12h.01M15 12h.01M9.5 16h5" />
+      <path d="M3 12v3M21 12v3" />
+    </>
+  ),
   campaigns: (
     <>
       <path d="M3 11v2a1 1 0 0 0 1 1h3l7 4V6L7 10H4a1 1 0 0 0-1 1Z" />

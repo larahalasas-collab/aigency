@@ -43,6 +43,9 @@ const APP_MODULE_PREFIXES = [
   'notifications',
   'playbook',
   'settings',
+  'inbox',
+  'worklist',
+  'agents',
 ] as const;
 
 export const ROLE_GATES: RoleGate[] = [
@@ -58,4 +61,12 @@ export const ROLE_GATES: RoleGate[] = [
   // Staff workspace: a role=client session is blocked BEFORE render from every
   // (app) module — it can only reach /portal above.
   ...APP_MODULE_PREFIXES.map((prefix) => ({ prefix, allow: [...STAFF_ROLES] })),
+  // Workspace root `/<locale>` (area segment '') — the role-aware landing that
+  // forwards staff → /dashboard and client → /portal. It is an AUTHED route
+  // (see __factory/test-config.json authedRoutes): any signed-in role may reach
+  // it, anonymous must NOT. Without this gate the only guard was the (app)
+  // layout's redirect(), which streams an HTTP 200 with a client-side bounce —
+  // an HTTP-level check (or scripted client) sees a 200 instead of a redirect
+  // to login. The middleware gate returns a real 307 BEFORE any render.
+  { prefix: '', allow: [...STAFF_ROLES, 'client'] },
 ];

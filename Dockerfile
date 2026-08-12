@@ -1,42 +1,43 @@
 # ── builder stage ─────────────────────────────────────────────
-FROM node:20-slim AS builder
+FROM factory-nextjs-base:next15-react19-v2 AS builder
 WORKDIR /app
 
 # Disable Next.js telemetry — see deploy-manager.ts comment.
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# OpenSSL for Prisma + git for npm deps that resolve git URLs (e.g. baileys → libsignal)
-RUN apt-get update -y && apt-get install -y openssl git && rm -rf /var/lib/apt/lists/*
+# OpenSSL already installed in the factory base image — skipping apt-get.
 
 COPY package*.json ./
-# Install deps. Fail LOUDLY if it can't — the previous \`|| true\` version
-# silently shipped containers with empty/broken node_modules, causing
-# "sh: 1: next: not found" at the npm-run-build step. Halas Company
-# Website 2026-04-29 hit this every retry. \`npm ci\` is preferred
-# (deterministic from lockfile); fall back to \`npm install\` if the
-# lockfile is out of sync.
+# Per-project deps. Base image already contains the factory-standard
+# stack in /app/node_modules; `--prefer-offline` makes npm reuse those
+# cached packages and only fetch PROJECT-SPECIFIC extras (typically a
+# handful of packages totalling <10 MB instead of the full 150-250 MB).
 # --ignore-scripts: skips any postinstall hooks (prisma generate, etc.)
 # until prisma/ is copied below; we run prisma generate explicitly afterwards.
 # --no-audit --no-fund: skips two network calls to the npm registry that
 # don't help a build container (saves 5-30s on slow links).
-# Same lockfile-drift recovery as the with-base path above.
+# Cache mount on /root/.npm: BuildKit-only — persists the tarball cache
+# across docker builds so re-deploys skip the download phase entirely.
+# Recovery: if npm ci fails (lockfile drift — agent modified package.json
+# without regenerating package-lock.json), drop the stale lockfile and
+# run npm install on a clean slate.
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     set -e; \
-    if [ -f package-lock.json ] && npm ci --include=optional --ignore-scripts --no-audit --no-fund 2>&1; then \
+    if [ -f package-lock.json ] && npm ci --prefer-offline --include=optional --ignore-scripts --no-audit --no-fund 2>&1; then \
       echo "✓ deps installed from package-lock.json (npm ci)"; \
     else \
       [ -f package-lock.json ] && echo "▶ npm ci failed (lockfile drift) — regenerating via npm install..." || echo "▶ no package-lock.json (normal for a generated project) — installing with npm install..."; \
       rm -f package-lock.json npm-shrinkwrap.json; \
-      if ! NODE_ENV=development npm install --include=optional --ignore-scripts --no-audit --no-fund 2>&1; then \
+      if ! npm install --prefer-offline --include=optional --ignore-scripts --no-audit --no-fund 2>&1; then \
         echo ""; \
         echo "▶ npm install also failed (likely peer-dep conflict — e.g. an older React-component library that hasn't published a React 19-compatible major). Retrying with --legacy-peer-deps as last resort..."; \
         echo "▶ If this works, look at the warnings above to identify the conflicting package and have the build agent pin a newer version next iteration."; \
         echo ""; \
-        NODE_ENV=development npm install --include=optional --ignore-scripts --no-audit --no-fund --legacy-peer-deps \
-          || { echo ""; echo "▶ Install STILL failed. If this is an ETARGET on a version you know exists, the npm metadata cache may be stale — forcing a fresh registry fetch with --prefer-online..."; echo ""; NODE_ENV=development npm install --prefer-online --include=optional --ignore-scripts --no-audit --no-fund --legacy-peer-deps; }; \
+        npm install --prefer-offline --include=optional --ignore-scripts --no-audit --no-fund --legacy-peer-deps \
+          || { echo ""; echo "▶ Offline install STILL failed. This is often a STALE npm METADATA CACHE, not a real bad version: a package version published AFTER this cache mount warmed reads as ETARGET ('No matching version found') even though it now exists. Forcing a fresh registry fetch with --prefer-online..."; echo ""; npm install --prefer-online --include=optional --ignore-scripts --no-audit --no-fund --legacy-peer-deps; }; \
       fi; \
     fi; \
-    test -d node_modules/next || (echo "FATAL: node_modules/next missing after install — cannot build Next.js. Likely npm registry network failure or unresolvable dep conflict; check the lines above." && exit 1)
+    test -d node_modules/next || (echo "FATAL: node_modules/next missing after install" && exit 1)
 
 # Copy Prisma schema + generate client (same pattern as single-stage).
 COPY prisma ./prisma/

@@ -6,7 +6,7 @@
  * owns the file. This is the "server-side access check on every file op" the
  * module contract requires — the route handlers call these before touching disk.
  */
-import { getSession } from '@/lib/auth/session';
+import { getTenantSession } from '@/lib/auth/tenant-session';
 import { authorize, type TenantSession } from '@/lib/tenancy';
 
 /**
@@ -18,24 +18,16 @@ export const MEDIA_UPLOAD_ROLES = ['owner', 'admin', 'manager', 'content', 'sale
 /**
  * Resolve the current request's tenant session, or `null`.
  *
- * auth-lib's `SessionData` gains `organizationId` when org-scoped auth lands; we
- * read it structurally so this module stays decoupled. When the session carries
- * no org yet, we FAIL CLOSED (return null → every op is denied) rather than leak
- * one tenant's media to another.
+ * The signed session COOKIE only carries `userId`/`email`/`role` — it never
+ * carries `organizationId` (session.ts is a locked bundle file). Reading the org
+ * off the raw cookie therefore always yielded `undefined`, so every media op
+ * failed closed. We now delegate to auth-lib's DB-backed `getTenantSession()`,
+ * which resolves the org membership + active flag from the `User` row on every
+ * request — the authoritative, un-spoofable source. Still FAILS CLOSED (returns
+ * null → every op denied) for anonymous / no-org / deactivated / DB-error cases.
  */
 export async function getMediaSession(): Promise<TenantSession | null> {
-  const s = await getSession();
-  if (!s) return null;
-  const extra = s as { organizationId?: string | null; isActive?: boolean };
-  const organizationId = extra.organizationId ?? undefined;
-  if (!organizationId) return null;
-  return {
-    userId: s.userId,
-    role: s.role,
-    organizationId,
-    email: s.email,
-    isActive: extra.isActive,
-  };
+  return getTenantSession();
 }
 
 /**

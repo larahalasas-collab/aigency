@@ -6,6 +6,9 @@
 export type ModuleKey =
   | 'dashboard'
   | 'content'
+  | 'inbox'
+  | 'worklist'
+  | 'agents'
   | 'campaigns'
   | 'leads'
   | 'attribution'
@@ -24,6 +27,9 @@ export interface AppModule {
 export const APP_MODULES: AppModule[] = [
   { key: 'dashboard', href: '/dashboard' },
   { key: 'content', href: '/content' },
+  { key: 'inbox', href: '/inbox' },
+  { key: 'worklist', href: '/worklist' },
+  { key: 'agents', href: '/agents' },
   { key: 'campaigns', href: '/campaigns' },
   { key: 'leads', href: '/leads' },
   { key: 'attribution', href: '/attribution' },

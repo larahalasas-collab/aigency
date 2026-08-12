@@ -8,10 +8,80 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { orgDir, resolveMediaPath, mediaUrl } from './paths';
 import { mimeForFilename, extForMime, extOf } from './mime';
 import type { StoredMedia, SaveMediaInput, MediaContent } from './types';
+
+/* ------------------------------------------------------------------ *
+ * Signed media URLs
+ *
+ * The mirror companion (the `publisher` / `community` agents running on the
+ * dedicated Mac) authenticate with a Bearer agent-API key, NOT a browser
+ * cookie session — so they cannot use the session-gated GET /api/media route
+ * directly. When a job is claimed the server hands them a SIGNED, short-lived
+ * URL: an HMAC over `<org>:<key>:<exp>` that the media route verifies as an
+ * alternative to a tenant session. The signature binds the org + key + expiry,
+ * so it grants read access to exactly one file for a bounded window and can be
+ * generated server-side without minting a cookie.
+ * ------------------------------------------------------------------ */
+
+/** Default lifetime of a signed media URL: 1 hour. */
+export const SIGNED_URL_TTL_MS = 60 * 60 * 1000;
+
+function signingSecret(): string {
+  // A dedicated secret is preferred; fall back to the session-signing secret so
+  // a deploy that only provisions SESSION_SECRET still has a real key.
+  return (
+    process.env.MEDIA_SIGNING_SECRET ||
+    process.env.SESSION_SECRET ||
+    'dev-insecure-media-secret-change-me'
+  );
+}
+
+function computeSignature(organizationId: string, key: string, exp: number): string {
+  return createHmac('sha256', signingSecret())
+    .update(`${organizationId}:${key}:${exp}`)
+    .digest('base64url');
+}
+
+/**
+ * Build a signed, expiring URL that streams `<org>/<key>` WITHOUT a cookie
+ * session. Appends `?exp=<epochMs>&sig=<hmac>` to the normal media URL.
+ */
+export function signMediaUrl(
+  organizationId: string,
+  key: string,
+  ttlMs: number = SIGNED_URL_TTL_MS,
+): string {
+  const exp = Date.now() + Math.max(0, ttlMs);
+  const sig = computeSignature(organizationId, key, exp);
+  const base = mediaUrl(organizationId, key);
+  return `${base}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
+}
+
+/**
+ * Verify a signed media URL's `exp` + `sig` query params for `<org>/<key>`.
+ * Returns true only when the signature matches AND the URL has not expired.
+ * Constant-time compare; any malformed / stale / mismatched input → false.
+ */
+export function verifyMediaSignature(
+  organizationId: string,
+  key: string,
+  exp: string | number | null | undefined,
+  sig: string | null | undefined,
+): boolean {
+  if (!sig) return false;
+  const expNum = typeof exp === 'string' ? Number(exp) : exp;
+  if (typeof expNum !== 'number' || !Number.isFinite(expNum) || expNum < Date.now()) {
+    return false;
+  }
+  const expected = computeSignature(organizationId, key, expNum);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 function toBuffer(bytes: Buffer | Uint8Array | ArrayBuffer): Buffer {
   if (Buffer.isBuffer(bytes)) return bytes;

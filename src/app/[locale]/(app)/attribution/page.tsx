@@ -93,7 +93,7 @@ export default async function AttributionPage({ params }: { params: Promise<{ lo
             </div>
 
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
