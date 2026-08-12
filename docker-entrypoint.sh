@@ -33,6 +33,73 @@ if [ ! -f "$DB_PATH" ] || [ ! -s "$DB_PATH" ]; then
   touch "$DB_PATH"
 fi
 
+# ── SEED FINGERPRINT (2026-08-11) ────────────────────────────────────────────
+# First-run-only seeding silently ships a database that no longer matches the
+# code. Reproduced on ai-gency: the volume was created at 05:29 and seeded with
+# a seed.ts that only made an admin user; at 05:52 an iteration added the whole
+# tenancy model and expanded the seed to create the Organization + 6 role users;
+# the 13:03 image carried that new seed — and it NEVER RAN, because dev.db was
+# no longer empty. Result: one user with organizationId=null, zero Organization
+# rows, and every page redirecting to /login forever. Build green, deploy green,
+# health check green; only the end user saw it.
+#
+# So: seed when the DB is new OR when the seed SOURCE has changed since the last
+# SUCCESSFUL seed. The fingerprint lives in the data volume beside dev.db, so it
+# survives `docker rm` exactly like the database does.
+SEED_HASH_FILE="$DATA_DIR/.seed-hash"
+
+# Which seed will actually run? Mirror the run chain's priority exactly — the
+# thing we hash must be the thing we execute. seed.cjs is the compiled artifact
+# the chain prefers; when there is no .cjs but package.json has a prisma.seed
+# config, `prisma db seed` runs that config, which points at seed.ts.
+HAS_PRISMA_SEED=$(node -e "var p;try{p=require('./package.json')}catch(e){}; process.stdout.write(p&&p.prisma&&p.prisma.seed?'1':'0')" 2>/dev/null)
+SEED_SRC=""
+if [ -f prisma/seed.cjs ]; then
+  SEED_SRC=prisma/seed.cjs
+elif [ "$HAS_PRISMA_SEED" = "1" ] && [ -f prisma/seed.ts ]; then
+  SEED_SRC=prisma/seed.ts
+elif [ -f prisma/seed.js ]; then
+  SEED_SRC=prisma/seed.js
+elif [ -f prisma/seed.ts ]; then
+  SEED_SRC=prisma/seed.ts
+fi
+
+# sha256sum ships in debian-slim; the node fallback keeps a missing coreutils
+# from ever hard-failing the boot. Either way a failure yields an empty hash,
+# which degrades to the old first-run-only behaviour rather than breaking.
+# NOTE the `|| true` on both: `set -e` is active, and a bare failing command
+# substitution in an assignment would abort the whole boot. A hashing hiccup
+# must degrade to first-run-only seeding, never to a container that won't start.
+CURRENT_SEED_HASH=""
+if [ -n "$SEED_SRC" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    CURRENT_SEED_HASH=$( { sha256sum "$SEED_SRC" 2>/dev/null | cut -d' ' -f1; } || true )
+  fi
+  if [ -z "$CURRENT_SEED_HASH" ]; then
+    CURRENT_SEED_HASH=$(node -e "var c=require('crypto'),f=require('fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex'))" "$SEED_SRC" 2>/dev/null || true)
+  fi
+fi
+
+if [ -n "$CURRENT_SEED_HASH" ] && [ "$NEEDS_SEED" = "0" ]; then
+  if [ ! -f "$SEED_HASH_FILE" ]; then
+    # SELF-HEALING BACKFILL. Every volume created before this change has no
+    # fingerprint, and any of them may be sitting in the ai-gency state — a
+    # database that predates a seed expansion. Treating "no fingerprint" as
+    # "seed now" repairs them all on their next deploy instead of needing a
+    # manual docker exec per project. Safe because generated seeds are required
+    # to be idempotent, which a validator now enforces at build time.
+    echo "[entrypoint] no seed fingerprint on this volume — seeding once to backfill."
+    echo "[entrypoint]   (pre-2026-08-11 volume; the seed is idempotent, existing rows are preserved)"
+    NEEDS_SEED=1
+  elif [ "$(cat "$SEED_HASH_FILE" 2>/dev/null)" != "$CURRENT_SEED_HASH" ]; then
+    echo "[entrypoint] seed source changed since the last successful seed — re-seeding."
+    echo "[entrypoint]   source: $SEED_SRC"
+    NEEDS_SEED=1
+  else
+    echo "[entrypoint] seed source unchanged since the last successful seed."
+  fi
+fi
+
 # Symlink Prisma's hardcoded path to the volume-backed file. The factory
 # rule "GENERATED APPS ALWAYS USE SQLITE" mandates schema.prisma keeps
 # `url = "file:./dev.db"` — so we resolve that to /data/dev.db via symlink
@@ -94,6 +161,7 @@ fi
 #   2. seed.js  (operator handed us a pre-compiled .js seed)
 #   3. seed.ts  (legacy — warn and skip, runner has no .ts runtime)
 #   4. none     (the common case — silent skip)
+SEED_OK=0
 if [ "$NEEDS_SEED" = "1" ]; then
   # Robust seed strategy (2026-05-31). The old chain only ran seed.cjs /
   # seed.js and SKIPPED seed.ts ("runner has no tsx"). But many generated
@@ -103,7 +171,13 @@ if [ "$NEEDS_SEED" = "1" ]; then
   # created (operator case khlas-halas). Prefer `npx prisma db seed`,
   # which honors that config and handles ts/js/cjs uniformly; fall back to
   # explicit files; finally try seed.ts directly if a tsx binary exists.
-  HAS_PRISMA_SEED=$(node -e "var p;try{p=require('./package.json')}catch(e){}; process.stdout.write(p&&p.prisma&&p.prisma.seed?'1':'0')" 2>/dev/null)
+  #
+  # 2026-08-11 — each branch now records SUCCESS explicitly instead of
+  # swallowing the exit code with `|| echo WARN`. The fingerprint is written
+  # ONLY when a seed genuinely exited 0, so a crashed seed retries on the next
+  # boot rather than being marked done and never running again — which is the
+  # exact failure shape this whole mechanism exists to prevent.
+  #
   # 2026-06-08 — PREFER the pre-compiled seed.cjs (plain node, NO tsx/esbuild at
   # runtime). The old order ran 'npx prisma db seed' first, which executes the
   # prisma.seed config 'npx tsx prisma/seed.ts'; tsx needs esbuild's per-platform
@@ -113,16 +187,16 @@ if [ "$NEEDS_SEED" = "1" ]; then
   # (Maktabah 2026-06-08). The builder reliably precompiles seed.cjs, so run THAT.
   if [ -f prisma/seed.cjs ]; then
     echo "[entrypoint] seeding via compiled prisma/seed.cjs (plain node, no tsx)..."
-    node prisma/seed.cjs || echo "[entrypoint] WARN: seed failed. Container will start; some accounts may be missing."
+    if node prisma/seed.cjs; then SEED_OK=1; else echo "[entrypoint] WARN: seed failed. Container will start; some accounts may be missing."; fi
   elif [ "$HAS_PRISMA_SEED" = "1" ]; then
     echo "[entrypoint] seeding via pinned 'npx prisma@$PRISMA_VER db seed' (package.json prisma.seed)..."
-    npx -y prisma@"$PRISMA_VER" db seed || echo "[entrypoint] WARN: seed failed. Container will start; some accounts may be missing."
+    if npx -y prisma@"$PRISMA_VER" db seed; then SEED_OK=1; else echo "[entrypoint] WARN: seed failed. Container will start; some accounts may be missing."; fi
   elif [ -f prisma/seed.js ]; then
     echo "[entrypoint] seeding fresh database from prisma/seed.js..."
-    node prisma/seed.js || echo "[entrypoint] WARN: seed failed. Container will start with empty DB."
+    if node prisma/seed.js; then SEED_OK=1; else echo "[entrypoint] WARN: seed failed. Container will start with empty DB."; fi
   elif [ -f prisma/seed.ts ] && [ -x node_modules/.bin/tsx ]; then
     echo "[entrypoint] seeding fresh database from prisma/seed.ts via tsx..."
-    node_modules/.bin/tsx prisma/seed.ts || echo "[entrypoint] WARN: seed failed. Container will start with empty DB."
+    if node_modules/.bin/tsx prisma/seed.ts; then SEED_OK=1; else echo "[entrypoint] WARN: seed failed. Container will start with empty DB."; fi
   elif [ -f prisma/seed.ts ]; then
     echo "[entrypoint] WARN: prisma/seed.ts found but no prisma.seed config and no tsx binary — cannot run it. Skipping seed."
   else
@@ -130,6 +204,13 @@ if [ "$NEEDS_SEED" = "1" ]; then
   fi
 else
   echo "[entrypoint] existing database preserved — skipping seed."
+fi
+
+# Record the fingerprint ONLY after a seed that actually exited 0. Anything
+# else — a crash, a partial run, no seed file at all — leaves the file alone so
+# the next boot tries again.
+if [ "$SEED_OK" = "1" ] && [ -n "$CURRENT_SEED_HASH" ]; then
+  printf '%s' "$CURRENT_SEED_HASH" > "$SEED_HASH_FILE" 2>/dev/null     && echo "[entrypoint] recorded seed fingerprint for $SEED_SRC"     || echo "[entrypoint] WARN: could not write $SEED_HASH_FILE — the seed will re-run next boot."
 fi
 
 fi # end DB-less guard (no /app/prisma/schema.prisma → all database steps skipped)
